@@ -26,7 +26,7 @@ const Napoveda = (() => {
     ['Zastávka', 'Závod: projeď je popořadě, stačí přes ni přejet (i na pásu). Kdo spadne, vrací se na poslední projetou. Kdo na ní skončí kolo, opraví 1 poškození.', ['1']],
     ['Zásuvka ⚡', 'Průjezd nabitou (žlutou) = +1 energie. Znovu se nabije za 2 kola. Kdo na ní skončí kolo, dostane +1 energii a opraví 1.', ['..'], { sockets: [{ x: 0, y: 0, charged: true }, { x: 1, y: 0, charged: false }] }],
     ['Kotel', 'Zeď. Neprojedeš ani nestrčíš.', ['#']],
-    ['Kotel s tryskou', 'Stříká jen po 2. a 4. kroku (štítek 2·4), až k nejbližší zdi nebo sudu (sud páru zastaví). První robot v cestě dostane 1 poškození. Při události Přetlak stříká po každém kroku (štítek 1–5). Na start ani na zastávku nikdy nemíří.', ['#..'], { vents: [[0, 0, 1]] }],
+    ['Kotel s tryskou', 'Pára vyrazí jen po 2. a 4. kroku (štítek 2·4), až k nejbližší zdi nebo sudu (sud páru zastaví). První robot v cestě dostane 1 poškození. Při události Přetlak vyrazí po každém kroku (štítek 1–5). Na start ani na zastávku nikdy nemíří.', ['#..'], { vents: [[0, 0, 1]] }],
     ['Sklep', 'Kdo sem vjede nebo vyjede z plánu, spadne: +2 poškození (kdyby tím mělo 10, počítá se to jako rozpad – vrátí se s poškozením 2) a do konce kola je mimo hru. Další kolo začne na poslední projeté zastávce (nebo na startu), bez zamčených kroků (restart). Směr si vybereš na mobilu, výchozí je k další zastávce (ne do sklepa ani do zdi). Za každý pád dostaneš do ruky červenou kartu 🎲.', ['O']],
     ['Rozlité pivo', 'Kdo na louži zastaví po pohybu, sklouzne o pole dál ve směru jízdy.', ['~']],
     ['Pás', 'Po každém kroku posune robota (i sud) o 1 pole. Robota neotočí.', ['>>>']],
@@ -35,7 +35,7 @@ const Napoveda = (() => {
     ['Konec pásu', 'Pruhy na kraji = tady pás robota vysype na další pole.', ['>>.']],
     ['Točny', 'Po každém kroku otočí robota o 90° doleva nebo doprava.', ['()']],
     ['Sud', 'Překážka, kterou jde strčit. Pásy ho vezou, ve sklepě zmizí.', ['.'], { keg: [[0, 0]] }],
-    ['Stříkačka robota', 'Jen v Závodě: po každém kroku stříká dopředu na 3 pole – i do spoluhráčů, nechtěně. Zásah = 1 poškození. Na mobilu ukáže 💦, koho můžeš cestou trefit.', ['....'], { robot: [[0, 0, 1, COLORS[0]]], spray: [0, 0, 3] }],
+    ['Pivní pistole robota', 'Jen v Závodě: po každém kroku vystřelí dopředu na 3 pole – i do spoluhráčů, nechtěně. Zásah = 1 poškození. Na mobilu ukáže 🎯, koho můžeš cestou zasáhnout.', ['....'], { robot: [[0, 0, 1, COLORS[0]]], spray: [0, 0, 3] }],
     ['Výčep', 'Jen ve Směně: prázdný robot tu naloží sud. Roboti startují vedle výčepů a první sud už vezou.', ['.'], { bar: [[0, 0]] }],
     ['Stůl s objednávkou', 'Jen ve Směně: zastávka s kroužkem čeká na sud. Číslo = kolik kol zbývá.', ['2'], { ring: [0, 0, '#ffc04d', '4'] }],
   ];
@@ -43,6 +43,10 @@ const Napoveda = (() => {
   const HTML = `
   <div class="rulesBox">
     <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">📖 Pravidla – Pivo na stůl!</h2><button id="rulesClose">Zavřít</button></div>
+
+    <div class="tag" style="display:block;white-space:normal;line-height:1.5;padding:10px 14px;margin:10px 0;font-size:15px">
+      <b>Kolo v kostce:</b> 🛒 obchod → 🃏 každý tajně složí 5 kroků z karet → 🤖 jízda po krocích: karty podle priority → pásy a točny → pára (2. a 4. krok) → pistole → 👀 odhalení programů. Kdo první projede všechny zastávky popořadě, vyhrává.
+    </div>
 
     <h3>Cíl</h3>
     <ul>
@@ -55,16 +59,16 @@ const Napoveda = (() => {
       <li><b>Pozdní příchod:</b> kdo se připojí během závodu, počká v garáži a hraje od dalšího závodu.</li>
       <li><b>⏸ Pauza:</b> tlačítko vpravo dole na tabletu zastaví hru (odpočty, jízdu i odhalení), mobily se zakryjí. ▶ Pokračovat hru pustí dál s tím časem, který zbýval.</li>
       <li><b>Výpadek:</b> mobil se po ztrátě spojení sám připojí znovu (do 2 minut). Tablet si každé 2 s ověřuje, že mobil žije – kdo 10 s neodpoví (zhasnutý telefon), je odpojený a nikoho nezdržuje. Robota převezme jen tentýž telefon; z jiného telefonu až po minutě odpojení. Když se obnoví stránka tabletu během jízdy, kolo se zahodí a rozdá znovu (karty i program se skládají od začátku).</li>
-      <li><b>Obchod:</b> hráči v náhodném pořadí kupují vylepšení za energii ⚡ (nebo nic), každý má 30 s. Kdo si nemůže nic z nabídky koupit ani použít, je přeskočen (u jména „nic“); komu vyprší čas, má u jména „čas“. Po posledním hráči začne za 2 s programování.</li>
-      <li><b>Programování:</b> z karet v ruce poskládej na mobilu 5 kroků. Karty nikomu neukazuj, jen o nich mluv. Jakmile má polovina hotovo, běží 45 s. Když čas vyprší, tvoje rozložené karty zůstanou a prázdné kroky se doplní náhodně. Kdo byl odpojený už při rozdání, má odstávku. Kdo vypadne během skládání, na toho ostatní čekají nejvýš 20 s a po návratu najde své rozložené karty.</li>
-      <li><b>Jízda:</b> po krocích 1–5. V každém kroku jede dřív karta s vyšším číslem (priorita). Pak se pohnou pásy, točny, stříkne pára (jen po 2. a 4. kroku) a stříkačky robotů.</li>
+      <li><b>Obchod:</b> kdo nemá ani 1 ⚡, dostane spropitné +1 ⚡. Hráči kupují od nejchudšího (při shodě náhodně) vylepšení za energii ⚡ (nebo nic), každý má 30 s. Kdo si nemůže nic z nabídky koupit ani použít, je přeskočen (u jména „nic“); komu vyprší čas, má u jména „čas“. Po posledním hráči začne za 2 s programování.</li>
+      <li><b>Programování:</b> z karet v ruce poskládej na mobilu 5 kroků. Karty nikomu neukazuj, jen o nich mluv. Jakmile má polovina hotovo, běží 45 s. Když čas vyprší, tvoje rozložené karty zůstanou a prázdné kroky se doplní náhodně. Kdo je odpojený, když se jede, má odstávku. Kdo vypadne během skládání, na toho ostatní čekají nejvýš 20 s; po návratu má na program aspoň 20 s a najde své rozložené karty.</li>
+      <li><b>Jízda:</b> po krocích 1–5. V každém kroku jede dřív karta s vyšším číslem (priorita). Pak se pohnou pásy, točny, vyrazí pára (jen po 2. a 4. kroku) a vystřelí pistole robotů. Pás veze i robota v odstávce. Kolo vždy dojede do konce, vítěz se vyhlásí až potom.</li>
     </ol>
 
     <h3>Karty</h3>
     <div class="ruleCards">${Object.values(CARD_TYPES).map((t) => `<div class="card ${t.junk ? 'junk' : ''}"><b>${t.icon}</b>${t.name}<span class="cnt">${t.junk ? 'za pád · 0' : `${t.n}× · ${t.pr[0]}–${t.pr[1]}`}</span></div>`).join('')}</div>
     <ul>
       <li>Balíček má ${DECK.length} karet (počet × rozsah priority). Vlevo a Vpravo otočí na místě o 90°, Otočka o 180°.</li>
-      <li><b>Náhled cesty</b> na mobilu počítá s pásy, točnami, loužemi a tvými vylepšeními. Nepočítá s ostatními roboty, sudy, párou ani stříkačkami – ty se ukážou až při jízdě. ⚠ označí pole, kde ti teď stojí v cestě robot nebo sud, 💦 robota, kterého cestou můžeš postříkat, ✕ pád.</li>
+      <li><b>Náhled cesty</b> na mobilu počítá s pásy, točnami, zdmi, loužemi a tvými vylepšeními. Ostatní roboti a sudy se při jízdě pohnou po svém, párou ani pistolemi náhled nepočítá. Značky: <b>!</b> žlutě = na cestě (i uprostřed Vpřed 2/3) ti teď stojí robot nebo sud, ✋ = krok do zdi (robot zůstane stát), 🎯 = robot, kterého cestou můžeš zasáhnout, ✕ = pád.</li>
     </ul>
 
     <h3>Poškození</h3>
@@ -72,8 +76,8 @@ const Napoveda = (() => {
       <li>Do ruky dostaneš 9 karet minus poškození, ale vždy aspoň tolik, kolik máš volných kroků.</li>
       <li>Od 5 poškození se zamykají kroky od posledního: karta v nich zůstává z minulého kola. Po pádu nebo rozpadu je další kolo bez zamčených kroků (restart). Od 7 poškození mobil radí odstávku.</li>
       <li><b>🎲 Červená karta – náhodný pohyb:</b> dostaneš ji za každý pád nebo rozpad (nejvíc 3). Je v ruce místo jedné normální karty, dokud ji nezahraješ. V kroku jede vždy jako poslední (priorita 0, ani Rychlé relé a Přednost ji neposunou) a udělá náhodně Vpřed 1, Vpřed 2, Couvni, Vlevo, Vpravo nebo Otočku. Karta položená do programu po kole zmizí (i když na ni kvůli pádu nedojde). Když se krok s ní zamkne, zůstane v něm pohyb, který padl. Má-li v kroku červenou kartu víc robotů, jejich pořadí se losuje. Odstávka zahodí všechny.</li>
-      <li>10 poškození = rozpad (zásahy párou a stříkačkou, nebo pád, který by poškození dotáhl na 10). Robot začne znovu s poškozením 2. Sabotáž robota s 9 poškozeními vybrat nejde.</li>
-      <li><b>Odstávka:</b> robot celé kolo stojí vypnutý: nestříká a pára ani stříkačky mu neublíží (strčit ho jde). Na konci kola se úplně opraví a zahodí červené karty. Energii nedává a pro tajný úkol „bez poškození“ se nepočítá.</li>
+      <li>10 poškození = rozpad (zásahy párou a pistolí, nebo pád, který by poškození dotáhl na 10). Robot začne znovu s poškozením 2. Sabotáž robota s 9 poškozeními vybrat nejde.</li>
+      <li><b>Odstávka:</b> robot celé kolo stojí vypnutý: nestřílí a pára ani pistole mu neublíží (strčit ho jde). Na konci kola se úplně opraví a zahodí červené karty. Energii nedává a pro tajný úkol „bez poškození“ se nepočítá.</li>
     </ul>
 
     <h3>Prvky plánu</h3>

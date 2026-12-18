@@ -83,7 +83,7 @@ const Rules = (() => {
   }
 
   function hurt(st, r, n) {
-    if (r.dead || r.down || n <= 0) return;   // robot v odstávce je vypnutý: pára ani stříkačky mu neublíží
+    if (r.dead || r.down || n <= 0) return;   // robot v odstávce je vypnutý: pára ani pistole mu neublíží
     if (has(r, 'pancir') && !r.armorUsed) { r.armorUsed = true; n--; st.log.push(`${r.name}: pancíř odrazil zásah`); if (!n) return; }
     r.dmg += n; r.hurtRound = true; note(st, r, 'hit', n); note(st, r, 'dmg', n);
     if (r.dmg >= 10) { r.dead = true; r.wreck = true; r.fell = true; r.dmg = 9; r.loaded = false; st.log.push(`Robot ${r.name} se rozpadl`); say(st, 3, `${r.name} se rozpadá na šroubky!`); }
@@ -104,7 +104,7 @@ const Rules = (() => {
     gain(st, r, 1); note(st, r, 'stop');
     st.log.push(`Robot ${r.name} projel zastávku ${r.next - 1} (+1 ⚡)`);
     say(st, 3, any(['{n} má zastávku {k}!', 'Zastávka {k}: {n} je tam!', '{n} odškrtává zastávku {k}.']).replace('{n}', r.name).replace('{k}', r.next - 1));
-    if (r.next > st.map.last && !st.winner) { st.winner = r; say(st, 9, `A vítězem je ${r.name}! Na zdraví!`); }
+    if (r.next > st.map.last && !st.winner) st.winner = r;   // vítěze vyhlásí tablet až po dojetí kola
   }
   function gain(st, r, n) { const was = r.energy || 0; r.energy = Math.min(Upgrades.MAX_ENERGY, was + n); note(st, r, 'energy', r.energy - was); }
   // Záchranná brzda: jednou za kolo zastaví robota před pádem
@@ -116,7 +116,7 @@ const Rules = (() => {
   // posun o 1 pole se strkáním
   function push(st, e, dir) {
     const nx = e.x + DX[dir], ny = e.y + DY[dir], t = tile(st, nx, ny);
-    if (t === '#') return false;
+    if (t === '#') { if (e.id === 'rp') st.bump = [nx, ny]; return false; }   // náhled: krok do zdi
     if (brake(st, e, t)) return false;
     if (t !== null) {
       const o = at(st, nx, ny);
@@ -138,6 +138,7 @@ const Rules = (() => {
       if (bots && st.mode !== 'coop' && has(e, 'narazniky')) hurt(st, o, 1);
     }
     e.x = nx; e.y = ny;
+    if (e.id === 'rp' && st.trail) st.trail.push([nx, ny]);   // náhled: všechna projetá pole, i uprostřed Vpřed 2/3
     if (t === null || t === 'O') fall(st, e); else enter(st, e);
     return true;
   }
@@ -218,12 +219,12 @@ const Rules = (() => {
     const beams = [], hits = [], shots = [];
     const steam = 1;
     if (Rules.steamNow(st)) for (const [x, y, d] of st.map.vents) { const b = trace(st, x, y, d); beams.push({ x1: x, y1: y, ...b, c: '#e8f4ff', steam: true, d, to: b.hit && b.hit.id }); if (b.hit && !has(b.hit, 'stit')) hits.push([b.hit, steam]); }
-    if (st.mode !== 'coop' && ev(st) !== 'ucpane') for (const r of alive(st).filter((q) => !q.down)) {   // robot v odstávce nestříká
+    if (st.mode !== 'coop' && ev(st) !== 'ucpane') for (const r of alive(st).filter((q) => !q.down)) {   // robot v odstávce nestřílí
       for (const d of has(r, 'zadni') ? [r.dir, (r.dir + 2) % 4] : [r.dir]) { const b = trace(st, r.x, r.y, d, 3); if (b.hit) { beams.push({ x1: r.x, y1: r.y, ...b, c: r.color, gun: true, d, from: r.id, to: b.hit.id }); hits.push([b.hit, 1]); if (b.hit.id[0] === 'r') { note(st, r, 'shoot', b.hit); shots.push(`${r.name} → ${b.hit.name}`); } } }
     }
     for (const [h, n] of hits) hurt(st, h, n);
-    if (shots.length) st.log.push(`💦 ${shots.join(', ')}`);   // kdo koho trefil – i bez komentátora
-    const what = Rules.steamNow(st) ? (st.mode === 'coop' ? 'Pára' : 'Pára a stříkačky') : st.mode === 'coop' ? '' : 'Stříkačky';
+    if (shots.length) st.log.push(`🔫 ${shots.join(', ')}`);   // kdo koho trefil – i bez komentátora
+    const what = Rules.steamNow(st) ? (st.mode === 'coop' ? 'Pára' : 'Pára a pistole') : st.mode === 'coop' ? '' : 'Pistole';
     if (what || hits.length) snap(st, hits.length ? `${what}: zásah ${[...new Set(hits.map((h) => h[0].name))].join(', ')}` : what, beams);
     if (st.mode === 'coop') return shift(st);
     for (const r of alive(st)) stopAt(st, r);   // točnou nebo strčením na zastávku
@@ -332,16 +333,17 @@ const Rules = (() => {
     const st = { map: { ...map, sockets: [] }, mode: rb.mode || 'race', robots: [{ ...rb, id: 'rp', name: 'ty', dead: false, down: false, prog, brakeUsed: false, unknown: false }], kegs: [], frames: [], log: [], preview: true };
     const r = st.robots[0], path = [];
     for (let reg = 0; reg < 5; reg++) {
+      st.bump = null; st.trail = [];
       if (r.unknown) { path.push({ x: r.x, y: r.y, dir: r.dir, dead: false, next: r.next, unknown: true }); continue; }   // za náhodným pohybem cesta není známá
       if (!r.dead && prog[reg]) card(st, r, prog[reg]);
       if (r.unknown) { path.push({ x: r.x, y: r.y, dir: r.dir, dead: false, next: r.next, unknown: true }); continue; }
       if (!r.dead) { st.reg = reg; belts(st, true); belts(st, false); const t = tile(st, r.x, r.y), n = ev(st) === 'tocny' ? 2 : 1; if ((t === '(' || t === ')') && !has(r, 'gyro')) r.dir = (r.dir + (t === '(' ? 4 - n : n)) % 4; }
-      path.push({ x: r.x, y: r.y, dir: r.dir, dead: r.dead, next: r.next });
+      path.push({ x: r.x, y: r.y, dir: r.dir, dead: r.dead, next: r.next, cells: st.trail, bump: st.bump });
     }
     return path;
   }
 
-  // pára stříká jen po 2. a 4. kroku, při události Přetlak po každém
+  // pára vyrazí jen po 2. a 4. kroku, při události Přetlak po každém
   const steamNow = (st) => ev(st) === 'pretlak' || st.reg % 2 === 1;
   return { runRound, endRound, locked, handSize, preview, tile, hurt, at, gain, note, say, steamed, steamNow, faceTo, walkDist, enter };
 })();
@@ -394,16 +396,16 @@ const UPGRADES = {
   podvozek:   { name: 'Těžký podvozek', icon: '🏋️', perm: 1, cost: 4, n: 1, text: 'Jiní roboti tě nemůžou strčit.' },
   zachrana:   { name: 'Záchranná brzda', icon: '🪂', perm: 1, cost: 4, n: 1, text: 'Jednou za kolo tě zastaví na kraji sklepa nebo plánu.' },
   narazniky:  { name: 'Nárazníky', icon: '🥊', perm: 1, cost: 2, n: 2, text: 'Koho strčíš, dostane 1 poškození.', coopText: 'Bouračka tě nepoškodí.' },
-  zadni:      { name: 'Zadní stříkačka', icon: '🔫', perm: 1, cost: 3, n: 2, only: 'race', text: 'Stříkáš i dozadu.' },
+  zadni:      { name: 'Zadní pistole', icon: '🔫', perm: 1, cost: 3, n: 2, only: 'race', text: 'Střílíš i dozadu.' },
   oprava:     { name: 'Rychlá oprava', icon: '🩹', cost: 2, n: 5, text: '−2 poškození.' },
-  natoceni:   { name: 'Natočení', icon: '🔄', cost: 1, n: 4, pick: 'dir', text: 'Otočíš robota libovolným směrem.' },
+  natoceni:   { name: 'Natočení', icon: '🔄', cost: 1, n: 4, pick: 'dir', text: 'Natočíš robota libovolným směrem na plánu (nahoru, doprava, dolů, doleva).' },
   karty:      { name: 'Karty navíc', icon: '🃏', cost: 1, n: 4, text: 'V tomto kole +3 karty do ruky.' },
   ruka:       { name: 'Nová ruka', icon: '♻️', cost: 1, n: 2, text: 'V tomto kole si můžeš při programování jednou vyměnit karty v ruce za nové z balíčku.' },
   uskok:      { name: 'Úkrok', icon: '↔️', cost: 2, n: 3, pick: 'side', text: 'Posuneš se o 1 pole vlevo nebo vpravo od směru robota (jen na volné a bezpečné pole).' },
   odemceni:   { name: 'Odemčení', icon: '🔓', cost: 2, n: 3, text: 'V tomto kole se odemknou zamčené kroky.' },
   prednost:   { name: 'Přednost', icon: '⏩', cost: 1, n: 3, text: 'V tomto kole mají tvoje karty o 300 vyšší prioritu.' },
   sabotaz:    { name: 'Sabotáž', icon: '💥', cost: 2, n: 3, only: 'race', pick: 'robot', text: 'Vybraný robot dostane 1 poškození (robota s 9 poškozeními vybrat nejde).' },
-  prepeti:    { name: 'Přepětí', icon: '🔌', cost: 1, n: 2, only: 'race', pick: 'robot', text: 'Vybranému robotovi vezmeš 2 energie.' },
+  prepeti:    { name: 'Přepětí', icon: '🔌', cost: 1, n: 2, only: 'race', pick: 'robot', text: 'Vybranému robotovi vezmeš 2 energie a dostaneš je ty.' },
   vymena:     { name: 'Výměna místa', icon: '🔀', cost: 3, n: 1, only: 'race', pick: 'near', text: 'Prohodíš se s robotem do vzdálenosti 3 polí, oba si směr ponecháte.' },
   sud:        { name: 'Plný sud', icon: '🍺', cost: 3, n: 2, only: 'coop', text: 'Prázdný robot hned naloží sud.' },
   zdrzeni:    { name: 'Zdržení objednávky', icon: '⏳', cost: 2, n: 2, only: 'coop', pick: 'order', text: 'Jedna objednávka dostane +2 kola.' },
@@ -521,12 +523,12 @@ const EVENTS = {
   zpet:     { name: 'Zpětný chod', icon: '🔁', text: 'Všechny pásy jedou obráceně.' },
   trubka:   { name: 'Prasklá trubka', icon: '💦', text: 'Na plánu přibyly 3 louže.' },
   mokro:    { name: 'Mokrá podlaha', icon: '🧽', text: 'Na louži klouzáš o 2 pole.' },
-  pretlak:  { name: 'Přetlak v kotlích', icon: '♨️', text: 'Trysky stříkají páru po každém kroku, ne jen po 2. a 4.' },
+  pretlak:  { name: 'Přetlak v kotlích', icon: '♨️', text: 'Pára z trysek vyrazí po každém kroku, ne jen po 2. a 4.' },
   tocny:    { name: 'Rozjeté točny', icon: '🌀', text: 'Točny otáčejí o 180°.' },
   nalada:   { name: 'Dobrá nálada', icon: '😄', text: 'Všichni dostanou o 1 kartu víc.' },
   vyprodej: { name: 'Výprodej', icon: '🏷️', text: 'Vylepšení jsou o 1 energii levnější.' },
-  inspekce: { name: 'Inspekce', icon: '🕵️', only: 'race', text: 'Kdo má nejvíc energie, odevzdá 2 – při shodě všichni nejbohatší (když mají všichni stejně, nikdo).' },
-  ucpane:   { name: 'Ucpané stříkačky', icon: '🚱', only: 'race', text: 'Roboti dnes nestříkají.' },
+  inspekce: { name: 'Inspekce', icon: '🕵️', only: 'race', text: 'Hned na začátku kola: kdo má nejvíc energie, odevzdá 2. Při shodě odevzdají všichni nejbohatší, když mají všichni stejně, nikdo.' },
+  ucpane:   { name: 'Ucpané pistole', icon: '🚱', only: 'race', text: 'Roboti dnes nestřílejí.' },
   stamgast: { name: 'Štamgasti počkají', icon: '🧔', only: 'coop', text: 'Všechny objednávky mají o 1 kolo víc.' },
   zizen:    { name: 'Žízeň', icon: '🥵', only: 'coop', text: 'Přibyla objednávka navíc.' },
 };
@@ -566,7 +568,7 @@ const Events = {
 const SECRETS = {
   strc:     { ev: 'push', need: 1, target: true, only: 'race', text: (t) => `Strč robota ${t}.` },
   sklep:    { ev: 'pitPush', need: 1, only: 'race', text: () => 'Strč někoho do sklepa nebo z plánu.' },
-  zasah:    { ev: 'shoot', need: 1, only: 'race', target: true, text: (t) => `Zasáhni stříkačkou robota ${t}.` },
+  zasah:    { ev: 'shoot', need: 1, only: 'race', target: true, text: (t) => `Zasáhni pistolí robota ${t}.` },
   zasuvky:  { ev: 'socket', need: 2, text: () => 'Vyber 2 nabité zásuvky.' },
   louze:    { ev: 'slide', need: 2, text: () => 'Sklouzni 2× po louži.' },
   pas:      { ev: 'belt', need: 4, text: () => 'Nech se pásy svézt aspoň o 4 pole.' },
@@ -625,7 +627,7 @@ const TROPHIES = [
   { key: 'fall', icon: '💥', name: 'Kamikadze', text: 'nejvíc pádů' },
   { key: 'pitPush', icon: '🕳️', name: 'Vyhazovač', text: 'nejvíc soupeřů ve sklepě' },
   { key: 'push', icon: '🚜', name: 'Buldozer', text: 'nejvíc strčení' },
-  { key: 'shoot', icon: '🎯', name: 'Ostrostřelec', text: 'nejvíc zásahů stříkačkou' },
+  { key: 'shoot', icon: '🎯', name: 'Ostrostřelec', text: 'nejvíc zásahů pistolí' },
   { key: 'dmg', icon: '🩹', name: 'Smolař', text: 'nejvíc poškození (zásahy i pády)' },
   { key: 'tiles', icon: '🏃', name: 'Maratonec', text: 'nejvíc ujetých polí' },
   { key: 'tiles', low: true, icon: '🐌', name: 'Šnek', text: 'nejméně ujetých polí' },
@@ -638,10 +640,12 @@ const TROPHIES = [
 const Trophies = {
   MAX_EACH: 2,
   list(st) {
-    const rs = st.robots.filter((r) => r.racing !== false), out = [], got = {};
-    if (rs.length < 2) return out;
+    const all = st.robots.filter((r) => r.racing !== false), out = [], got = {};
+    if (all.length < 2) return out;
     const val = (r, k) => ((st.stats || {})[r.id] || {})[k] || 0;
     for (const t of TROPHIES) {
+      const rs = t.low && st.winner ? all.filter((r) => r !== st.winner) : all;   // vítěz není Šnek
+      if (rs.length < 2) continue;
       const vals = rs.map((r) => val(r, t.key));
       const best = t.low ? Math.min(...vals) : Math.max(...vals);
       if (!t.low && best <= 0) continue;

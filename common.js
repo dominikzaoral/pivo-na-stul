@@ -65,7 +65,7 @@ function drawBoard(ctx, map, ox, oy, cs) {
     ctx.restore();
   }
   for (const k of map.sockets || []) drawSocket(ctx, ox + (k.x + 0.5) * cs, oy + (k.y + 0.5) * cs, cs, k.charged);
-  // tryska: kotel s červeným okrajem a malou šipkou směru; obláčky ukazují dosah páry až ke zdi, štítek kroky, kdy stříká
+  // tryska: kotel s červeným okrajem a malou šipkou směru; obláčky ukazují dosah páry až ke zdi, štítek kroky, kdy pouští páru
   const every = map.event === 'pretlak';
   for (const [x, y, d] of map.vents) {
     let n = 0, tx = x + DX[d], ty = y + DY[d];

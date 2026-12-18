@@ -185,9 +185,10 @@ const Client = (() => {
       m.draft.forEach((id, s) => { if (slots[s] || id == null) return; const i = left.findIndex((c) => c.id === id); if (i >= 0) slots[s] = left.splice(i, 1)[0]; });
     }
     top(m.mode === 'coop'
-      ? `${m.me.loaded ? '🍺 sud' : 'pro sud'} · ${m.shift.delivered}/${m.shift.target} · 🔧 ${m.me.dmg}`
+      ? `${m.me.loaded ? '🍺' : '○'} ${m.shift.delivered}/${m.shift.target} · 🔧${m.me.dmg}`
       : `→${m.me.next > map.last ? '🏁' : m.me.next} · 🔧${m.me.dmg} · ${m.limit ? `⏰${m.round}/${m.limit}` : `k${m.round}`}`);
     renderProgram();
+    requestAnimationFrame(() => { if ($('mini')) drawMini(); });   // po rozvržení stránky ještě jednou (jinak mapa na chvíli přeteče)
     navigator.vibrate && navigator.vibrate(60);
   }
 
@@ -208,7 +209,7 @@ const Client = (() => {
       ${deal.hand.some((c) => c.k === 'X') ? `<div class="evt">🎲 <b>Červené karty: ${deal.hand.filter((c) => c.k === 'X').length}</b> (za pád). Náhodný pohyb jede v kroku jako poslední (priorita 0), náhled za ním cestu nezná. Karta položená do programu zmizí, odstávka zahodí všechny.</div>` : ''}
       ${!deal.me.reboot && deal.me.dmg >= 7 ? `<div class="evt">🔧 <b>Poškození ${deal.me.dmg}/10.</b> Odstávka tě celou opraví${deal.hand.some((c) => c.k === 'X') ? ' a zahodí červené karty' : ''} – jinak hrozí rozpad a zamčené kroky.</div>` : ''}
       ${secretHtml(deal.secret)}
-      <div class="hint">Náhled cesty počítá s pásy, točnami a tvými vylepšeními. S ostatními roboty, sudy a párou nepočítá (${deal.event === 'pretlak' ? 'Přetlak: pára stříká po každém kroku' : 'pára stříká po 2. a 4. kroku'}).</div>
+      <div class="hint">Náhled cesty počítá s pásy, točnami a tvými vylepšeními. Ostatní roboti a sudy se pohnou jinak – jen je označí ! (stojí ti v cestě). ✋ = krok do zdi, 🎯 = můžeš zasáhnout. Pára (${deal.event === 'pretlak' ? 'Přetlak: pára vyrazí po každém kroku' : 'pára vyrazí po 2. a 4. kroku'}).</div>
       <div class="hint">Odstávka: robot celé kolo stojí a opraví se úplně (energii nedává). Karty v 🔒 zamčených krocích zůstávají z minula.</div>`}
       ${sent ? secretHtml(deal.secret) : ''}`;
     syncReset();
@@ -443,11 +444,11 @@ const Client = (() => {
       ctx.strokeRect(ox + gx * cs + 2, oy + gy * cs + 2, cs - 4, cs - 4); ctx.setLineDash([]);
       ctx.font = `${cs * 0.6}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('👻', ox + (gx + 0.5) * cs, oy + (gy + 0.5) * cs);
     }
-    pathMarks(ctx, ox, oy, cs, me, path);
     const cp = deal.mode === 'coop' ? null : map.cps[me.next];
+    if (cp) { ctx.strokeStyle = '#ffc04d'; ctx.lineWidth = cs * 0.1; ctx.beginPath(); ctx.arc(ox + (cp[0] + 0.5) * cs, oy + (cp[1] + 0.5) * cs, cs * 0.55, 0, 7); ctx.stroke(); }
+    pathMarks(ctx, ox, oy, cs, me, path);   // značky až nad prstencem zastávky
     if (cp) {
       const tx = ox + (cp[0] + 0.5) * cs, ty = oy + (cp[1] + 0.5) * cs;
-      ctx.strokeStyle = '#ffc04d'; ctx.lineWidth = cs * 0.1; ctx.beginPath(); ctx.arc(tx, ty, cs * 0.55, 0, 7); ctx.stroke();
       // přiblížená mapa: zastávka mimo výřez → šipka na okraji ukazuje, kudy k ní
       const m = Math.min(Math.max(18, cs * 0.5), h * 0.09);   // odznak se šipkou: stejně malý i při velkém přiblížení
       if (tx < 0 || ty < 0 || tx > w || ty > h) {
@@ -462,13 +463,15 @@ const Client = (() => {
     }
   }
 
-  // náhled: ⚠ = na cestě teď stojí robot nebo sud, 💦 = robot, kterého můžeš po kroku postříkat (stříkačka 3 pole dopředu)
+  // náhled: ⚠ = na cestě (i uprostřed Vpřed 2/3) teď stojí robot nebo sud, ✋ = krok do zdi (robot stojí), 🎯 = robot, kterého můžeš po kroku zasáhnout
   function pathMarks(ctx, ox, oy, cs, me, path) {
     const others = deal.others.filter((o) => !o.dead), kegs = deal.kegs || [], blocks = others.map((o) => [o.x, o.y]).concat(kegs);
-    const warn = new Set(), wet = new Set(), DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
+    const warn = new Set(), wet = new Set(), bump = new Set(), DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
     path.forEach((p, i) => {
-      if (!slots[i] || p.unknown || p.dead) return;
-      for (const [bx, by] of blocks) if (bx === p.x && by === p.y) warn.add(bx + ',' + by);
+      if (!slots[i] || p.unknown) return;
+      for (const [cx, cy] of (p.cells || []).concat([[p.x, p.y]])) for (const [bx, by] of blocks) if (bx === cx && by === cy) warn.add(bx + ',' + by);
+      if (p.bump) bump.add(p.x + ',' + p.y);
+      if (p.dead) return;
       if (deal.mode === 'coop') return;
       for (const d of (me.ups || []).includes('zadni') ? [p.dir, (p.dir + 2) % 4] : [p.dir]) {
         let x = p.x, y = p.y;
@@ -481,9 +484,18 @@ const Client = (() => {
         }
       }
     });
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${cs * 0.5}px system-ui`;
-    for (const k of warn) { const [x, y] = k.split(',').map(Number); ctx.fillText('⚠', ox + (x + 0.82) * cs, oy + (y + 0.2) * cs); }
-    for (const k of wet) { const [x, y] = k.split(',').map(Number); ctx.fillText('💦', ox + (x + 0.18) * cs, oy + (y + 0.2) * cs); }
+    // značka = barevný odznak s obrysem, dost velký i na malé mapě
+    const R = Math.max(9, cs * 0.3);
+    const badge = (k, fx, fy, bg, txt, dark) => {
+      const [x, y] = k.split(',').map(Number), px = ox + (x + fx) * cs, py = oy + (y + fy) * cs;
+      ctx.fillStyle = bg; ctx.strokeStyle = '#2b1b11'; ctx.lineWidth = Math.max(2, R * 0.22);
+      ctx.beginPath(); ctx.arc(px, py, R, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = dark ? '#2b1b11' : '#fff'; ctx.font = `bold ${R * 1.3}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(txt, px, py + R * 0.06);
+    };
+    for (const k of warn) badge(k, 0.8, 0.2, '#ffc04d', '!', true);
+    for (const k of wet) badge(k, 0.2, 0.2, '#ff5a6b', '🎯');
+    for (const k of bump) badge(k, 0.5, 0.82, '#fffaf0', '✋');
   }
 
   // krátká zpráva přes obrazovku (zásahy při jízdě)

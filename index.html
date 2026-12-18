@@ -25,7 +25,7 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 .grow{flex:1}
 .tag{display:inline-block;padding:2px 10px;border-radius:99px;border:1px solid var(--line);color:var(--dim);font-size:13px}
 .msg{min-height:1.4em;color:var(--acc)}
-.dot{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px}
+.dot{display:inline-block;flex-shrink:0;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px}
 
 /* tablet */
 #hostLobby{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:28px;align-items:center;overflow:auto}
@@ -41,7 +41,7 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 .roster{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;text-align:left}
 .roster li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center}
 .roster li.off{opacity:.45}
-#hostRoster.many{display:grid;grid-template-columns:1fr 1fr;gap:6px}#hostRoster.many li{padding:6px 10px}#hostRoster.many canvas{width:40px;height:40px;margin:-8px 0}#hostRoster.many .tag{font-size:11px;padding:1px 6px}
+#hostRoster{min-height:176px;align-content:start}#hostRoster.many{display:grid;grid-template-columns:1fr 1fr;gap:6px}#hostRoster.many li{padding:6px 10px}#hostRoster.many canvas{width:40px;height:40px;margin:-8px 0}#hostRoster.many .tag{font-size:11px;padding:1px 6px}
 .roster .who{display:flex;align-items:center;gap:10px}
 .roster canvas{width:56px;height:56px;margin:-12px 0}
 .garage{display:flex;flex-direction:column;gap:10px;align-items:stretch;padding:4px}
@@ -116,22 +116,23 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 .reacts .rTo button.sel{border-color:var(--acc);color:#fff;background:#6a4512}
 .reacts .rEm button{font-size:28px;flex:1;padding:6px 0;transition:opacity .2s}
 .reacts.cool .rEm button{opacity:.35}
-#caption{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:70vw;background:#f3e6c4;color:var(--ink);border:0;border-radius:6px;box-shadow:0 4px 0 #0007;padding:6px 18px;font:700 25px/1.2 var(--hand);opacity:0;transition:opacity .3s;pointer-events:none;z-index:5}
+#caption{position:fixed;right:10px;bottom:58px;width:256px;background:#f3e6c4;color:var(--ink);border:0;border-radius:6px;box-shadow:0 4px 0 #0007;padding:6px 12px;font:700 19px/1.2 var(--hand);opacity:0;transition:opacity .3s;pointer-events:none;z-index:5}
 #caption.on{opacity:1}
+@media (max-width:820px){#caption{right:auto;left:50%;bottom:18px;transform:translateX(-50%);width:auto;max-width:80vw}}
 #ovTrophies{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;width:min(900px,92vw);margin:6px 0}
 .trophy{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;text-align:left}
 .trophy .ic{font-size:30px}
 .trophy .sub{font-size:12px}
 
 /* mobil */
-#cMore{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:20;background:var(--acc);color:#2b1b11;font-weight:800;font-size:13px;padding:5px 12px;border-radius:99px;box-shadow:0 2px 8px #0008;cursor:pointer}#cMore.hidden,#cToast.hidden{display:none}
+#cMore{position:fixed;right:8px;bottom:96px;z-index:20;background:var(--acc);color:#2b1b11;font-weight:800;font-size:12px;padding:4px 9px;opacity:.9;border-radius:99px;box-shadow:0 2px 8px #0008;cursor:pointer}#cMore.hidden,#cToast.hidden{display:none}
 #cToast{position:fixed;left:12px;right:12px;top:64px;z-index:40;background:var(--paper);color:var(--ink);border:2px solid #5a3820;border-radius:12px;padding:10px 12px;font-weight:700;text-align:center;box-shadow:0 4px 14px #000a}
 #cPause{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#1a100ae0;padding:24px}#cPause.hidden{display:none}
 #cPause div{background:var(--paper);color:var(--ink);border:3px solid #5a3820;border-radius:14px;padding:22px 20px;text-align:center;font-size:17px;line-height:1.45;max-width:340px}
 #cPause b{display:block;font:34px 'Alfa Slab One',Georgia,serif;color:#7a3b1a;margin-bottom:8px}
 #cTop{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--panel);gap:6px}
 #cTop>*{white-space:nowrap;flex:none}#cName{flex:1 1 auto!important;min-width:5.2em;overflow:hidden;text-overflow:ellipsis}#cInfo{font-size:12px;padding:2px 8px;flex:0 1 auto!important;min-width:0;overflow:hidden;text-overflow:ellipsis}#cTimer{min-width:2.6em;text-align:right}
-#cBody{flex:1;display:flex;flex-direction:column;padding:10px;gap:10px;min-height:0;overflow:auto}
+#cBody{flex:1;display:flex;flex-direction:column;padding:10px;gap:10px;min-height:0;overflow:auto}#bBuy{white-space:normal;line-height:1.2}
 #cBody>*{width:100%;max-width:520px;align-self:center}
 .sendRow{position:sticky;bottom:-10px;background:#2b1b11f0;padding:6px 0 10px;z-index:3}
 #cInfo:empty{display:none}
@@ -231,12 +232,13 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
   <div id="cTop"><span id="cName" style="font-weight:800"></span><span id="cInfo" class="tag"></span><button id="cUps" class="hidden"></button><span id="cTimer"></span></div>
   <div id="upsSheet" class="hidden"><div class="sheet" id="upsBody"></div></div>
   <div id="cBody"></div>
-  <div id="cMore" class="hidden">▼ níž je víc</div><div id="cToast" class="hidden"></div>
+  <div id="cMore" class="hidden">▼ víc</div><div id="cToast" class="hidden"></div>
   <div id="cPause" class="hidden"><div><b>⏸ Pauza</b>Hra stojí, než se všichni vrátí.<br>Odpočty se nepočítají, tvoje karty zůstávají.</div></div>
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>/* záloha, když unpkg nejede */ window.Peer || document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>'); window.qrcode || document.write('<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"><\/script>');</script>
 <script src="maps.js"></script>
 <script src="rules.js"></script>
 <script src="common.js"></script>

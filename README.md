@@ -1,6 +1,6 @@
 # Pivo na stůl!
 
-Párty závod robotů-číšníků po hospodě pro 2–6 hráčů. Pohyb robota se programuje kartami: každý si na mobilu tajně složí 5 kroků a pak všichni roboti jedou najednou na tabletu – pásy, točny, sklepní poklopy, louže, pára z kotlů a stříkačky ostatních robotů.
+Párty závod robotů-číšníků po hospodě pro 2–6 hráčů. Pohyb robota se programuje kartami: každý si na mobilu tajně složí 5 kroků a pak všichni roboti jedou najednou na tabletu – pásy, točny, sklepní poklopy, louže, pára z kotlů a pivní pistole ostatních robotů.
 
 **Hrát:** https://dominikzaoral.github.io/pivo-na-stul/
 
