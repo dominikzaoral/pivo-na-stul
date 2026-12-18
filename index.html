@@ -104,6 +104,7 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 .pick{display:flex;flex-direction:column;gap:6px;margin:-4px 0 4px 14px;padding-left:10px;border-left:3px solid var(--acc)}
 .evt{background:#f3e6c4;color:var(--ink);border:0;border-radius:3px;padding:8px 10px;font-size:13px;transform:rotate(-1deg);box-shadow:0 3px 0 #0006}
 .evt b{color:#7a3b1a;font:400 15px var(--slab)}
+.evt.short{flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:none;padding:5px 10px;cursor:pointer}
 .reveal{display:flex;flex-direction:column;gap:4px;width:100%}
 .rvRow{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:10px;background:#ffffff10}
 .rvRow.top{outline:2px solid var(--acc);background:#6a451255}
@@ -233,7 +234,7 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
   <div id="upsSheet" class="hidden"><div class="sheet" id="upsBody"></div></div>
   <div id="cBody"></div>
   <div id="cMore" class="hidden">▼ víc</div><div id="cToast" class="hidden"></div>
-  <div id="cPause" class="hidden"><div><b>⏸ Pauza</b>Hra stojí, než se všichni vrátí.<br>Odpočty se nepočítají, tvoje karty zůstávají.</div></div>
+  <div id="cPause" class="hidden"><div><b>⏸ Pauza</b>Hra stojí, dokud ji tablet nepustí dál.<br>Odpočty se nepočítají, tvoje karty zůstávají.</div></div>
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>

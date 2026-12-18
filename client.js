@@ -77,7 +77,8 @@ const Client = (() => {
   }
   $('cUps').onclick = showUps;
   // řádek s událostí kola a tajným úkolem
-  const eventHtml = (id) => { const e = EVENTS[id]; return e ? `<div class="evt"><b>${e.icon} ${esc(e.name)}</b> – ${esc(e.text)}</div>` : ''; };
+  // short = při programování jen jeden řádek (ťuknutím se rozbalí), ať karty a Odeslat zůstanou na obrazovce
+  const eventHtml = (id, short) => { const e = EVENTS[id]; return e ? `<div class="evt${short ? ' short' : ''}" ${short ? 'onclick="this.classList.toggle(\'short\')"' : ''}><b>${e.icon} ${esc(e.name)}</b> – ${esc(e.text)}</div>` : ''; };
   const secretHtml = (s) => (s ? `<div class="secret">🤫 <b>Tajný úkol${s.done ? ' splněn ✓' : ''}:</b> ${esc(s.text)}${s.need > 1 && !s.done ? ` (${s.got}/${s.need})` : ''}${s.done ? '' : ` · +${Secrets.REWARD} ⚡`}</div>` : '');
   // plán podle tabletu: zastávky, zásuvky, dočasné louže a pásy, událost
   function buildMap(m) {
@@ -127,6 +128,7 @@ const Client = (() => {
     if (m.t === 'exec') { execProg = m.prog; reg = -1; timerEnd = 0; people = m.people || []; reactOn = !!m.reactions; revealMsg = null; renderExec(); }
     if (m.t === 'reveal') { revealMsg = m; renderExec(); }
     if (m.t === 'reg') { reg = m.n; renderExec(); }
+    if (m.t === 'over' && m.ended) { status(`⏹ Hra ukončena. ${m.text}`); myTrophies(m.trophies); return; }
     if (m.t === 'over' && m.coop) { status(m.win ? `🍺 Směna zvládnutá! Obslouženo ${m.delivered}/${m.target}.` : `${m.why} Obslouženo ${m.delivered}/${m.target}.`); myTrophies(m.trophies); navigator.vibrate && navigator.vibrate(m.win ? [100, 60, 100, 60, 400] : 300); return; }
     if (m.t === 'over') { status(`${m.closing ? '⏰ Zavíračka! ' : ''}${m.me ? (m.tie ? '🏆 Remíza – vyhráváš spolu s dalšími!' : '🏆 Vítězství!') : `Vítěz: ${m.winner}. Příště to vyjde!`}`); myTrophies(m.trophies); navigator.vibrate && navigator.vibrate(m.me ? [100, 60, 100, 60, 400] : 300); }
   }
@@ -186,7 +188,7 @@ const Client = (() => {
     }
     top(m.mode === 'coop'
       ? `${m.me.loaded ? '🍺' : '○'} ${m.shift.delivered}/${m.shift.target} · 🔧${m.me.dmg}`
-      : `→${m.me.next > map.last ? '🏁' : m.me.next} · 🔧${m.me.dmg} · ${m.limit ? `⏰${m.round}/${m.limit}` : `k${m.round}`}`);
+      : `→${m.me.next > map.last ? '🏁' : m.me.next} 🔧${m.me.dmg} ${m.limit ? `⏰${m.round}/${m.limit}` : `k${m.round}`}`);
     renderProgram();
     requestAnimationFrame(() => { if ($('mini')) drawMini(); });   // po rozvržení stránky ještě jednou (jinak mapa na chvíli přeteče)
     navigator.vibrate && navigator.vibrate(60);
@@ -198,7 +200,7 @@ const Client = (() => {
     const ghost = deal.ghost && !ghostSent;
     // skřítek hned pod mapou (na ni se ťuká) – jeden řádek s tlačítkem, aby ruka a Odeslat zůstaly na obrazovce
     const gh = ghost ? `<div class="ghostBox"><div>👻 <b>Skřítek:</b> ${ghostSel ? 'pole vybráno – potvrď.' : 'ťukni na mapě na volné pole.'}</div><button id="bGhost" class="pri" ${ghostSel ? '' : 'disabled'}>Rozlít pivo sem</button></div>` : '';
-    $('cBody').innerHTML = `${eventHtml(deal.event)}<div class="miniWrap"><canvas id="mini" class="${!sent && (deal.me.reboot || ghost) ? 'sm' : ''}"></canvas></div>${gh}
+    $('cBody').innerHTML = `${eventHtml(deal.event, true)}<div class="miniWrap"><canvas id="mini" class="${!sent && (deal.me.reboot || ghost) ? 'sm' : ''}"></canvas></div>${gh}
       ${!sent && deal.me.reboot ? `<div class="evt faceBox">🔄 <b>Restart po pádu</b> – nic není zamčené. Natoč robota:
         <div class="opts faceOpts">${[0, 1, 2, 3].map((d) => `<button data-face="${d}" class="${deal.me.dir === d ? 'sel' : ''}">${['↑', '→', '↓', '←'][d]}${d === deal.me.faceDef ? ` <small>${deal.mode === 'coop' ? 'doprostřed' : 'k zastávce'}</small>` : ''}</button>`).join('')}</div></div>` : ''}
       <div class="hint">${sent === 'down' ? 'Odstávka: robot toto kolo stojí a celý se opraví. Čekáme na ostatní…' : sent ? 'Program odeslán. Čekáme na ostatní…' : deal.mode === 'coop' ? 'Karty nikomu neukazuj – řekni nahlas, kudy pojedeš. Bouračka poškodí oba roboty.' : 'Ťukni na kartu, přidá se do dalšího kroku. Ťuknutím na krok ji vrátíš.'}</div>
@@ -227,7 +229,11 @@ const Client = (() => {
         const s = +el.dataset.s; if (deal.locked[s]) return;
         slots[s] = null; renderProgram(); sendDraft();
       }));
-      if ($('bNewHand')) $('bNewHand').onclick = () => { send({ t: 'newhand' }); slots = slots.map((c, i) => (deal.locked[i] ? c : null)); };
+      let nhAsk = 0;   // Nová ruka je jednorázová: potvrdit druhým ťuknutím
+      if ($('bNewHand')) $('bNewHand').onclick = () => {
+        if (Date.now() - nhAsk > 4000) { nhAsk = Date.now(); $('bNewHand').textContent = '♻️ Opravdu vyměnit? Ťukni znovu'; return; }
+        send({ t: 'newhand' }); slots = slots.map((c, i) => (deal.locked[i] ? c : null));
+      };
       $('bSend').onclick = () => { send({ t: 'program', slots: slots.map((c) => c.id) }); sent = true; renderProgram(); };
       $('bDown').onclick = () => {
         const b = $('bDown');
@@ -332,7 +338,7 @@ const Client = (() => {
     const who = m.order.find((o) => o.id === m.buyer);
     const head = m.count ? `Programování začne za chvilku…` : m.myTurn ? '<b>Jsi na řadě!</b> Vyber vylepšení, nebo nic.' : `Vybírá <b style="color:${who ? who.color : '#fff'}">${esc(who ? who.name : '')}</b>…`;
     const card = (o) => {
-      const u = UPGRADES[o.id], dis = m.myTurn && o.why;
+      const u = UPGRADES[o.id], dis = !!o.why;   // nedostupné zašedne i tomu, kdo čeká na řadu
       return `<div class="upg ${dis ? 'dis' : ''} ${sel && sel.k === o.k ? 'sel' : ''}" data-k="${o.k}">
         <span class="ic">${u.icon}</span><div><b>${esc(u.name)}</b> <span class="tag">${u.perm ? 'trvalé' : 'okamžité'}</span><div class="tx">${esc(Upgrades.text(o.id, m.mode))}</div>${dis ? `<div class="why">${esc(o.why)}</div>` : ''}</div><b class="cost">${o.cost !== u.cost ? `<s style="opacity:.5">${u.cost}</s> ` : ''}${o.cost}⚡</b></div>`;
     };
@@ -343,7 +349,7 @@ const Client = (() => {
       if (u.perm && full) pick += `<div class="hint">Máš 3 trvalá vylepšení – které odhodíš?</div><div class="opts">${me.ups.map((id) => `<button data-r="${id}" class="${sel.replace === id ? 'sel' : ''}">${UPGRADES[id].icon} ${esc(UPGRADES[id].name)}</button>`).join('')}</div>`;
       const ready = (!o.opts || sel.arg !== undefined) && (!u.perm || !full || sel.replace);
       const need = o.opts && sel.arg === undefined ? 'nejdřív vyber výše' : u.perm && full && !sel.replace ? 'nejdřív vyber, co odhodíš' : '';
-      pick += `<button class="pri" id="bBuy" ${ready ? '' : 'disabled'}>${ready ? `Koupit ${esc(u.name)} za ${o.cost}⚡` : `Koupit – ${need}`}</button>`;
+      pick += `<button class="pri" id="bBuy" ${ready ? '' : 'disabled'}>${ready ? `Koupit: ${esc(u.name)}${o.opts && sel.arg !== undefined ? ` → ${esc((o.opts.find((q) => q.v == sel.arg) || {}).name || (o.opts.find((q) => q.v == sel.arg) || {}).label || '')}` : ''} (${o.cost}⚡)` : `Koupit – ${need}`}</button>`;
       pick = `<div class="pick">${pick}</div>`;
     }
     $('cBody').innerHTML = `<div class="shop">
@@ -472,14 +478,14 @@ const Client = (() => {
       for (const [cx, cy] of (p.cells || []).concat([[p.x, p.y]])) for (const [bx, by] of blocks) if (bx === cx && by === cy) warn.add(bx + ',' + by);
       if (p.bump) bump.add(p.x + ',' + p.y);
       if (p.dead) return;
-      if (deal.mode === 'coop') return;
+      if (deal.mode === 'coop' || deal.event === 'ucpane') return;   // Ucpané pistole: nikdo nestřílí
       for (const d of (me.ups || []).includes('zadni') ? [p.dir, (p.dir + 2) % 4] : [p.dir]) {
         let x = p.x, y = p.y;
         for (let k = 0; k < 3; k++) {
           x += DX[d]; y += DY[d];
           const t = Rules.tile({ map }, x, y); if (t === null || t === '#') break;
           const o = others.find((q) => q.x === x && q.y === y);
-          if (o) { wet.add(o.x + ',' + o.y); break; }
+          if (o) { if (!o.down) wet.add(o.x + ',' + o.y); break; }   // robotovi v odstávce zásah neublíží
           if (kegs.some(([kx, ky]) => kx === x && ky === y)) break;
         }
       }

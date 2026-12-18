@@ -51,7 +51,7 @@ const Rules = (() => {
 
   function snap(st, label, beams) {
     st.frames.push({
-      label, beams: beams || null,
+      label, beams: beams || null, ev: st.pend && st.pend.length ? st.pend.splice(0) : null,
       robots: st.robots.map((r) => ({ id: r.id, x: r.x, y: r.y, dir: r.dir, dead: r.dead, dmg: r.dmg, next: r.next, loaded: !!r.loaded, en: r.energy || 0 })),
       sk: st.map.sockets.map((k) => k.charged),
       kegs: st.kegs.map((k) => ({ id: k.id, x: k.x, y: k.y })),
@@ -74,6 +74,7 @@ const Rules = (() => {
   function fall(st, e) {
     if (e.id[0] === 'k') { st.kegs = st.kegs.filter((k) => k !== e); return; }
     e.dead = true; e.hurtRound = true;
+    if (st.pend) st.pend.push({ t: 'fall', to: e.id });   // mobil se dozví, že spadl (a kdo ho strčil)
     const before = e.dmg;
     if (e.dmg + 2 >= 10) { e.dmg = 9; e.wreck = true; } else e.dmg += 2;   // pád na 10 poškození = jako rozpad: po návratu 2
     note(st, e, 'dmg', e.wreck ? 10 - before : 2);   // trofej Smolař počítá i pády
@@ -83,10 +84,11 @@ const Rules = (() => {
   }
 
   function hurt(st, r, n) {
-    if (r.dead || r.down || n <= 0) return;   // robot v odstávce je vypnutý: pára ani pistole mu neublíží
-    if (has(r, 'pancir') && !r.armorUsed) { r.armorUsed = true; n--; st.log.push(`${r.name}: pancíř odrazil zásah`); if (!n) return; }
+    if (r.dead || r.down || n <= 0) return 0;   // robot v odstávce je vypnutý: pára ani pistole mu neublíží
+    if (has(r, 'pancir') && !r.armorUsed) { r.armorUsed = true; n--; st.log.push(`${r.name}: pancíř odrazil zásah`); if (!n) return 0; }
     r.dmg += n; r.hurtRound = true; note(st, r, 'hit', n); note(st, r, 'dmg', n);
     if (r.dmg >= 10) { r.dead = true; r.wreck = true; r.fell = true; r.dmg = 9; r.loaded = false; st.log.push(`Robot ${r.name} se rozpadl`); say(st, 3, `${r.name} se rozpadá na šroubky!`); }
+    return n;
   }
 
   // průjezd zásuvkou: nabitá dá energii (Velká baterie 2)
@@ -133,7 +135,7 @@ const Rules = (() => {
       if (o && !o.dead && !push(st, o, dir)) return false;
       if (bots) {
         note(st, e, 'push', o);
-        if (o.dead) { note(st, e, 'pitPush', o); say(st, 4, `${e.name} posílá do sklepa soupeře: ${o.name}!`); }
+        if (o.dead) { const f = (st.pend || []).find((q) => q.to === o.id && !q.by); if (f) f.by = e.id; note(st, e, 'pitPush', o); say(st, 4, `${e.name} posílá do sklepa soupeře: ${o.name}!`); }
       }
       if (bots && st.mode !== 'coop' && has(e, 'narazniky')) hurt(st, o, 1);
     }
@@ -218,14 +220,19 @@ const Rules = (() => {
     if (g) snap(st, 'Točny');
     const beams = [], hits = [], shots = [];
     const steam = 1;
-    if (Rules.steamNow(st)) for (const [x, y, d] of st.map.vents) { const b = trace(st, x, y, d); beams.push({ x1: x, y1: y, ...b, c: '#e8f4ff', steam: true, d, to: b.hit && b.hit.id }); if (b.hit && !has(b.hit, 'stit')) hits.push([b.hit, steam]); }
+    if (Rules.steamNow(st)) for (const [x, y, d] of st.map.vents) { const b = trace(st, x, y, d), bm = { x1: x, y1: y, ...b, c: '#e8f4ff', steam: true, d, to: b.hit && b.hit.id, hurt: 0 }; beams.push(bm); if (b.hit && !has(b.hit, 'stit')) hits.push([b.hit, steam, bm]); }
     if (st.mode !== 'coop' && ev(st) !== 'ucpane') for (const r of alive(st).filter((q) => !q.down)) {   // robot v odstávce nestřílí
-      for (const d of has(r, 'zadni') ? [r.dir, (r.dir + 2) % 4] : [r.dir]) { const b = trace(st, r.x, r.y, d, 3); if (b.hit) { beams.push({ x1: r.x, y1: r.y, ...b, c: r.color, gun: true, d, from: r.id, to: b.hit.id }); hits.push([b.hit, 1]); if (b.hit.id[0] === 'r') { note(st, r, 'shoot', b.hit); shots.push(`${r.name} → ${b.hit.name}`); } } }
+      for (const d of has(r, 'zadni') ? [r.dir, (r.dir + 2) % 4] : [r.dir]) { const b = trace(st, r.x, r.y, d, 3); if (b.hit) { const bm = { x1: r.x, y1: r.y, ...b, c: r.color, gun: true, d, from: r.id, to: b.hit.id, hurt: 0 }; beams.push(bm); hits.push([b.hit, 1, bm, r]); } }
     }
-    for (const [h, n] of hits) hurt(st, h, n);
+    const hitNames = [];
+    for (const [h, n, bm, r] of hits) {
+      const got = hurt(st, h, n); if (bm) bm.hurt += got;
+      if (got > 0) hitNames.push(h.name);
+      if (r && got > 0 && h.id[0] === 'r') { note(st, r, 'shoot', h); shots.push(`${r.name} → ${h.name}`); }   // Ostrostřelec a tajný úkol jen za skutečný zásah
+    }
     if (shots.length) st.log.push(`🔫 ${shots.join(', ')}`);   // kdo koho trefil – i bez komentátora
     const what = Rules.steamNow(st) ? (st.mode === 'coop' ? 'Pára' : 'Pára a pistole') : st.mode === 'coop' ? '' : 'Pistole';
-    if (what || hits.length) snap(st, hits.length ? `${what}: zásah ${[...new Set(hits.map((h) => h[0].name))].join(', ')}` : what, beams);
+    if (what || hits.length) snap(st, hitNames.length ? `${what}: zásah ${[...new Set(hitNames)].join(', ')}` : what, beams);
     if (st.mode === 'coop') return shift(st);
     for (const r of alive(st)) stopAt(st, r);   // točnou nebo strčením na zastávku
   }
@@ -249,7 +256,7 @@ const Rules = (() => {
 
   // provede celé kolo; programy jsou v r.prog (5 karet) nebo r.down = odstávka
   function runRound(st) {
-    st.frames = []; st.log = []; st.crashLog = [];
+    st.frames = []; st.log = []; st.crashLog = []; st.pend = [];
     for (const r of st.robots) { r.roundTiles = 0; r.fell = false; }
     snap(st, 'Start kola');
     for (let reg = 0; reg < 5 && !st.winner; reg++) {
@@ -435,7 +442,7 @@ const Upgrades = {
     if (u.pick === 'dir') return [0, 1, 2, 3].filter((d) => d !== r.dir).map((d) => ({ v: d, label: ['↑ Nahoru', '→ Doprava', '↓ Dolů', '← Doleva'][d] }));
     if (u.pick === 'side') return ['L', 'R'].filter((s) => Upgrades.side(st, r, s)).map((s) => ({ v: s, label: `${s === 'L' ? 'Vlevo' : 'Vpravo'} od robota = na plánu ${ARROW[(r.dir + (s === 'L' ? 3 : 1)) % 4]}` }));
     // sabotáž robota v obchodě nerozbije (s 9 poškozeními nejde vybrat)
-    if (u.pick === 'robot') return others.filter((o) => (id !== 'prepeti' || (o.energy || 0) > 0) && (id !== 'sabotaz' || o.dmg < 9)).map((o) => ({ v: o.id, label: o.name, color: o.color }));
+    if (u.pick === 'robot') return others.filter((o) => (id !== 'prepeti' || (o.energy || 0) > 0) && (id !== 'sabotaz' || o.dmg < 9)).map((o) => ({ v: o.id, label: `${o.name} (${id === 'prepeti' ? '⚡' + (o.energy || 0) : '🔧' + o.dmg})`, name: o.name, color: o.color }));
     if (u.pick === 'near') return others.filter((o) => Math.abs(o.x - r.x) + Math.abs(o.y - r.y) <= 3).map((o) => ({ v: o.id, label: o.name, color: o.color }));
     if (u.pick === 'order') return (st.orders || []).map((o) => ({ v: o.table, label: `Stůl ${o.table} (${o.left} kol)` }));
     return null;
