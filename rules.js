@@ -157,10 +157,12 @@ const Rules = (() => {
   function move(st, r, dir, steps, label) {
     let moved = false;
     for (let i = 0; i < steps && !r.dead; i++) { if (!push(st, r, dir)) break; moved = true; note(st, r, 'tiles'); r.roundTiles = (r.roundTiles || 0) + 1; snap(st, label); }
-    if (moved && !r.dead && tile(st, r.x, r.y) === '~' && !has(r, 'gumy')) {
+    // louže: sklouznutí o pole (Mokrá podlaha o 2); když sklouzne na další louži, klouže znovu
+    for (let k = 0; moved && k < 30 && !r.dead && tile(st, r.x, r.y) === '~' && !has(r, 'gumy'); k++) {
       let slid = false;
       for (let i = 0; i < (ev(st) === 'mokro' ? 2 : 1) && !r.dead; i++) if (push(st, r, dir)) slid = true; else break;
-      if (slid) { note(st, r, 'slide'); snap(st, label + ' – klouže po pivu!'); }
+      if (!slid) break;
+      note(st, r, 'slide'); snap(st, label + ' – klouže po pivu!');
     }
   }
 

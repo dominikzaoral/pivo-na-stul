@@ -28,7 +28,7 @@ const Napoveda = (() => {
     ['Kotel', 'Zeď. Neprojedeš ani nestrčíš.', ['#']],
     ['Kotel s tryskou', 'Kotel je pevný jako zeď (projet nejde, náhled ukáže ✋). Pára vyrazí jen po 2. a 4. kroku (štítek 2·4), až k nejbližší zdi nebo sudu (sud páru zastaví). První robot v cestě dostane 1 poškození. Při události Přetlak vyrazí po každém kroku (štítek 1–5). Na start ani na zastávku nikdy nemíří.', ['#..'], { vents: [[0, 0, 1]] }],
     ['Sklep', 'Kdo sem vjede nebo vyjede z plánu, spadne: +2 poškození (kdyby tím mělo 10, počítá se to jako rozpad – vrátí se s poškozením 2) a do konce kola je mimo hru. Další kolo začne na poslední projeté zastávce (nebo na startu), bez zamčených kroků (restart). Směr si vybereš na mobilu, výchozí je k další zastávce (ne do sklepa ani do zdi). Za každý pád dostaneš do ruky červenou kartu 🎲.', ['O']],
-    ['Rozlité pivo', 'Kdo na louži zastaví po pohybu, sklouzne o pole dál ve směru jízdy.', ['~']],
+    ['Rozlité pivo', 'Kdo na louži zastaví po pohybu, sklouzne o pole dál ve směru jízdy. Když sklouzne na další louži, klouže dál.', ['~']],
     ['Pás', 'Po každém kroku posune robota (i sud) o 1 pole. Robota neotočí.', ['>>>']],
     ['Rychlý pás', 'Posune o 2 pole (jednou samostatně, podruhé s ostatními pásy).', ['RRR']],
     ['Zatáčka pásu', 'Oblouk = pás pokračuje jinam a veze robota dál. Robot se přitom neotočí.', ['>v', '.v']],
