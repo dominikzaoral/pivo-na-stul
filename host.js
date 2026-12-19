@@ -6,6 +6,7 @@ const Host = (() => {
   let progStart = 0;
   let paused = 0, pausedPerf = 0;   // pauza hry (Date.now() a performance.now() v okamžiku pauzy, 0 = běží)
   let limit = 0;   // Zavíračka: po kolika kolech závod skončí (0 = bez limitu)
+  const SOON = { coop: true, limit: true };   // zatím nehratelné: Směna a Zavíračka (v lobby zešedlé); povolit = false
   let peer = null, code = '', players = [], size = 'male', mapId = SIZES.male.maps[0], mode = 'race', level = 'normal', stops = 3, st = null, phase = 'lobby', round = 0;
   let timerEnd = 0, anim = null, logLines = [], roundLog = [], lastReg = -1, bubbles = {}, eventShown = 0, idTries = 0, plans = null, reveal = null, reacts = [], lastId = 0, resumeStage = 'round', endAsk = 0;
   const SAVE = 'pivovar-save', CODE = 'pivovar-code';
@@ -17,8 +18,8 @@ const Host = (() => {
 
   function start() {
     show('home', false); show('hostLobby');
-    $('modes').innerHTML = '<button data-x="race" class="grow">🏁 Závod</button><button data-x="coop" class="grow">🍺 Směna (spolupráce)</button>';
-    $('modes').querySelectorAll('button').forEach((b) => (b.onclick = () => { mode = b.dataset.x; markMap(); }));
+    $('modes').innerHTML = `<button data-x="race" class="grow">🏁 Závod</button><button data-x="coop" class="grow"${SOON.coop ? ' disabled title="Připravujeme"' : ''}>🍺 Směna (spolupráce)</button>`;
+    $('modes').querySelectorAll('button').forEach((b) => (b.onclick = () => { if (b.disabled) return; mode = b.dataset.x; markMap(); }));
     $('sizes').innerHTML = Object.entries(SIZES).map(([id, s]) => `<button data-z="${id}" class="grow">${esc(s.name)}</button>`).join('');
     $('sizes').querySelectorAll('button').forEach((b) => (b.onclick = () => { size = b.dataset.z; mapId = SIZES[size].maps[0]; markMap(); }));
     markMap();
@@ -51,6 +52,7 @@ const Host = (() => {
   }
   // lobby: režim → roboti → velikost → plán (náhledy) → obtížnost
   function markMap() {
+    if (phase === 'lobby') { if (SOON.coop) mode = 'race'; if (SOON.limit) limit = 0; }   // zatím nehratelné režimy
     const coop = mode === 'coop';
     $('modes').querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.x === mode));
     $('sizes').querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.z === size));
@@ -67,19 +69,13 @@ const Host = (() => {
     $('levels').innerHTML = coop
       ? Object.entries(Shift.LEVELS).map(([id, l]) => `<button data-l="${id}" class="grow ${id === level ? 'sel' : ''}">${l.name}</button>`).join('')
       : [1, 2, 3, 4, 5].map((n) => `<button data-n="${n}" class="grow ${n === stops ? 'sel' : ''}">${n}</button>`).join('')
-        + `<button id="btnLimit" class="${limit ? 'sel' : ''}" title="Zavíračka: po tolika kolech vyhraje, kdo je nejdál">⏰ Zavíračka: ${limit ? limit + ' kol' : 'ne'}</button>`;
+        + `<button id="btnLimit" class="${limit ? 'sel' : ''}" ${SOON.limit ? 'disabled title="Připravujeme"' : 'title="Zavíračka: po tolika kolech vyhraje, kdo je nejdál"'}>⏰ Zavíračka: ${limit ? limit + ' kol' : 'ne'}</button>`;
     $('levels').querySelectorAll('button[data-n],button[data-l]').forEach((b) => (b.onclick = () => { if (coop) level = b.dataset.l; else stops = +b.dataset.n; markMap(); }));
-    if ($('btnLimit')) $('btnLimit').onclick = () => { const L = [0, 6, 8, 10, 15, 20]; limit = L[(L.indexOf(limit) + 1) % L.length]; markMap(); };
+    if ($('btnLimit') && !SOON.limit) $('btnLimit').onclick = () => { const L = [0, 6, 8, 10, 15, 20]; limit = L[(L.indexOf(limit) + 1) % L.length]; markMap(); };
     $('btnStart').textContent = coop ? 'Začít směnu' : 'Start závodu';
     $('btnRules').onclick = Napoveda.open;
     $('extras').innerHTML = Object.entries(EXTRAS).map(([k, x]) => `<button data-o="${k}" class="${opts[k] ? 'sel' : ''}" title="${esc(x.text)}">${opts[k] ? '✓' : '✗'} ${x.icon} ${esc(x.name)}</button>`).join('');
     $('extras').querySelectorAll('button').forEach((b) => (b.onclick = () => { opts[b.dataset.o] = !opts[b.dataset.o]; localStorage.setItem('pivovar-opts', JSON.stringify(opts)); markMap(); }));
-    $('extrasText').textContent = Object.entries(EXTRAS).filter(([k]) => opts[k]).map(([, x]) => x.text).join(' ') || 'Bez zpestření: čistá hra.';
-    const route = Array.from({ length: stops }, (_, i) => i + 1).join(' → ');
-    const energy = ` Energie ⚡ ze zásuvek a ${coop ? 'doručených sudů' : 'zastávek'} se před každým kolem utrácí v obchodě za vylepšení.`;
-    $('ruleText').textContent = coop
-      ? `Spolupráce: dovezte sud na stůl s objednávkou a pro další si dojeďte k výčepu. Směna má ${SIZES[size].rounds} kol, zmeškaná objednávka naštve hosty (3× a konec). Bouračka robotů poškodí oba. Karty si neukazujte – jen o nich mluvte!${energy}`
-      : `Cíl: projeď ${stops === 1 ? 'zastávku 1' : 'zastávky ' + route} jako první (stačí přes ni přejet).${limit ? ` Zavíračka po ${limit} kolech: vyhraje, kdo je nejdál.` : ''} Kdo na zastávce skončí kolo, opraví se. Pára a pistole robotů ničí, sklep a okraj plánu znamenají pád.${energy}`;
   }
 
   function openPeer() {
@@ -196,7 +192,7 @@ const Host = (() => {
     let saved = null; if (!st) try { saved = JSON.parse(sessionStorage.getItem(SAVE)); } catch (e) { /* nic */ }
     const wait = saved ? saved.players.filter((q) => q.racing && !players.some((p) => p.name.toLowerCase() === q.name.toLowerCase())).map((q) => ({ ...q, id: 'w' + q.id, online: false, wait: true })) : [];
     const all = players.concat(wait);
-    $('hostRoster').classList.toggle('many', all.length > 2);   // od 3 hráčů dva sloupce – lobby se vejde na 1024×768
+    $('hostRoster').classList.toggle('many', all.length >= 4);   // od 4 hráčů dva sloupce – lobby se vejde na 1024×768
     $('hostRoster').innerHTML = all.length
       ? all.map((p) => `<li class="${p.online ? '' : 'off'}"><span class="who"><canvas data-r="${p.id}" width="88" height="88"></canvas>${esc(p.name)}</span><span class="tag">${p.online ? 'připojeno' : p.wait ? 'čeká se' : 'bez spojení'}</span></li>`).join('')
       : '<li class="off">Zatím nikdo…</li>';

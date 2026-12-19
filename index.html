@@ -31,8 +31,8 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 #hostLobby{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:28px;align-items:center;overflow:auto}
 @media (max-width:760px),(max-height:520px){#hostLobby{grid-template-columns:1fr;align-items:start;gap:16px;padding:16px}}
 #hostLobby .code{font-size:56px;font-weight:800;letter-spacing:.2em;color:#fff}
-#hostLobby{padding:18px 24px}
-#hostLobby>.col{gap:10px}
+#hostLobby{padding:12px 24px}
+#hostLobby>.col{gap:8px}
 #hostLobby .maps button{padding:8px 10px}
 #hostLobby .mapgrid canvas{aspect-ratio:2/1;object-fit:contain}
 .startRow{position:sticky;bottom:-18px;background:#2b1b11ee;padding:8px 0;z-index:2}
@@ -41,7 +41,9 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 .roster{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;text-align:left}
 .roster li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center}
 .roster li.off{opacity:.45}
-#hostRoster{min-height:176px;align-content:start}#hostRoster.many{display:grid;grid-template-columns:1fr 1fr;gap:6px}#hostRoster.many li{padding:6px 10px}#hostRoster.many canvas{width:40px;height:40px;margin:-8px 0}#hostRoster.many .tag{font-size:11px;padding:1px 6px}
+.roster li:not(.off) .tag{color:#a8e88a;border-color:#a8e88a66}
+#modes button:disabled,#btnLimit:disabled{opacity:1;filter:grayscale(1);color:#8a7d70;border-color:#4a3a2c;background:#2e2219;cursor:not-allowed}
+#hostRoster{min-height:120px;text-align:left;align-content:start}#hostRoster.many{display:grid;grid-template-columns:1fr 1fr;gap:6px}#hostRoster.many li{padding:6px 10px}#hostRoster.many canvas{width:40px;height:40px;margin:-8px 0}#hostRoster.many .tag{font-size:11px;padding:1px 6px}
 .roster .who{display:flex;align-items:center;gap:10px}
 .roster canvas{width:56px;height:56px;margin:-12px 0}
 .garage{display:flex;flex-direction:column;gap:10px;align-items:stretch;padding:4px}
@@ -185,7 +187,9 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 
 <div id="hostLobby" class="screen hidden">
   <div style="text-align:center">
-    <div class="sub">Naskenujte kód mobilem</div>
+    <div class="lbl" style="text-align:left;margin-bottom:6px">Roboti</div>
+    <ul class="roster" id="hostRoster"><li class="off">Zatím nikdo…</li></ul>
+    <div class="sub" style="margin-top:14px">Naskenujte kód mobilem</div>
     <div id="qr"></div>
     <div class="sub" style="margin-top:10px">nebo zadejte kód hry</div>
     <div class="code" id="hostCode">····</div>
@@ -193,8 +197,6 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
   </div>
   <div class="col" style="width:auto">
     <div class="row maps" id="modes"></div>
-    <div class="lbl">Roboti</div>
-    <ul class="roster" id="hostRoster"><li class="off">Zatím nikdo…</li></ul>
     <div class="lbl">Velikost plánu</div>
     <div class="row maps" id="sizes"></div>
     <div class="lbl">Plán</div>
@@ -203,9 +205,7 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
     <div class="row maps" id="levels"></div>
     <div class="lbl">Zpestření</div>
     <div class="row maps wrap" id="extras"></div>
-    <div class="sub" style="font-size:13px;margin-top:-4px" id="extrasText"></div>
     <div class="row startRow"><button id="btnRules">📖 Pravidla</button><button class="pri grow" id="btnStart" disabled>Start</button></div>
-    <div class="sub" style="font-size:14px" id="ruleText"></div>
     <div class="msg" id="hostMsg"></div>
   </div>
 </div>
