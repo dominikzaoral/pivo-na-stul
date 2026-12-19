@@ -160,7 +160,7 @@ const Client = (() => {
       garage(text);
     }));
     const ctx = $('gar').getContext('2d');
-    drawRobot(ctx, 180, 222, 0, 280, color || '#8a93a8', '', 1, look);
+    drawRobot(ctx, 180, 222, 0, 280, color || '#8a93a8', '', 1, look, true);
     if (look.quip >= 0) drawBubble(ctx, 180, 62, 62, LOOK.quips[look.quip]);
   }
 
@@ -359,7 +359,7 @@ const Client = (() => {
       const ready = (!o.opts || sel.arg !== undefined) && (!u.perm || !full || sel.replace);
       const need = o.opts && sel.arg === undefined ? 'nejdřív vyber výše' : u.perm && full && !sel.replace ? 'nejdřív vyber, co odhodíš' : '';
       pick += `<button class="pri" id="bBuy" ${ready ? '' : 'disabled'}>${ready ? `Koupit: ${esc(u.name)}${o.opts && sel.arg !== undefined ? ` → ${esc((o.opts.find((q) => q.v == sel.arg) || {}).name || (o.opts.find((q) => q.v == sel.arg) || {}).label || '')}` : ''} (${o.cost}⚡)` : `Koupit – ${need}`}</button>`;
-      pick = `<div class="pick">${pick}</div>`;
+      pick = `<div class="shopPick">${pick}</div>`;   // ne .pick – to je výběr vzhledu v garáži
     }
     $('cBody').innerHTML = `<div class="shop">
       ${eventHtml(m.event)}

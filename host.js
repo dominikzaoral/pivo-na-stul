@@ -198,7 +198,7 @@ const Host = (() => {
       : '<li class="off">Zatím nikdo…</li>';
     $('hostRoster').querySelectorAll('canvas').forEach((c) => {
       const p = all.find((x) => x.id === c.dataset.r);
-      drawRobot(c.getContext('2d'), 44, 50, 0, 64, p.color, '', 1, p.look);
+      drawRobot(c.getContext('2d'), 44, 50, 0, 64, p.color, '', 1, p.look, true);
     });
     $('btnStart').disabled = on.length < 1;
     renderSide();

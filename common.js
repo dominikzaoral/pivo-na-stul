@@ -165,9 +165,11 @@ function drawBelt(ctx, map, x, y, cs) {
 
 // personalizace robota (volí si hráč v garáži; barvu losuje tablet)
 const LOOK = {
-  hats: ['Nic', 'Kšiltovka', 'Korunka', 'Kulich', 'Rohy', 'Anténa', 'Pivní pěna', 'Cylindr'],
-  faces: ['Klidný', 'Naštvaný', 'Ospalý', 'Brýle', 'Pirát'],
-  quips: ['Na zdraví!', 'Uhni!', 'To nebyla moje vina!', 'Ještě jedno!', 'Kdo to tu rozlil?', 'Pozor, jedu!', 'Hups…', 'Platím!', 'Jsem tu první!', 'Bez komentáře.'],
+  hats: ['Nic', 'Kšiltovka', 'Korunka', 'Kulich', 'Rohy', 'Anténa', 'Pivní pěna', 'Cylindr',
+    'Svatozář', 'Kovbojský klobouk', 'Kuchařská čepice', 'Mašle', 'Helma', 'Párty čepička', 'Kytka', 'Půllitr'],
+  faces: ['Klidný', 'Naštvaný', 'Ospalý', 'Brýle', 'Pirát', 'Šťastný', 'Překvapený', 'Mrká', 'Knír', 'Zamilovaný'],
+  quips: ['Na zdraví!', 'Uhni!', 'To nebyla moje vina!', 'Ještě jedno!', 'Kdo to tu rozlil?', 'Pozor, jedu!', 'Hups…', 'Platím!', 'Jsem tu první!', 'Bez komentáře.',
+    'Další rundu!', 'Mám žízeň!', 'Já nic, já muzikant.', 'Sorry jako!', 'To se vypije.', 'Kde je pípa?', 'Ťuk!', 'Ještě nezavírejte!', 'Hlavně klid.', 'Pivo nebo život!'],
 };
 function cleanLook(l) {
   const n = (v, max) => (Number.isInteger(v) && v >= 0 && v < max ? v : 0);
@@ -176,7 +178,7 @@ function cleanLook(l) {
 }
 
 // robot: tělo se otáčí podle směru, obličej a doplněk zůstávají rovně; bez look se kreslí písmeno label
-function drawRobot(ctx, x, y, dir, cs, color, label, alpha = 1, look = null) {
+function drawRobot(ctx, x, y, dir, cs, color, label, alpha = 1, look = null, noArrow = false) {   // noArrow: garáž a lobby (šipka by zakryla klobouk)
   const D = '#05070f';
   ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.rotate((dir * Math.PI) / 2);
   ctx.fillStyle = color; ctx.strokeStyle = D; ctx.lineWidth = cs * 0.05;
@@ -189,6 +191,7 @@ function drawRobot(ctx, x, y, dir, cs, color, label, alpha = 1, look = null) {
     drawHat(ctx, cs, look.hat, color);
   }
   // směr jízdy: výrazná šipka v barvě robota s bílým okrajem před robotem, kreslí se až nakonec (nezakryje ji klobouk)
+  if (noArrow) { ctx.restore(); return; }
   ctx.rotate((dir * Math.PI) / 2);
   ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.moveTo(0, -cs * 0.66); ctx.lineTo(cs * 0.21, -cs * 0.4); ctx.lineTo(0, -cs * 0.46); ctx.lineTo(-cs * 0.21, -cs * 0.4); ctx.closePath();
@@ -206,7 +209,15 @@ function drawFace(ctx, cs, face, dir) {
     if (open > 0.4) { ctx.fillStyle = D; ctx.beginPath(); ctx.arc(cx + lx, ey + ly * open, er * 0.5, 0, 7); ctx.fill(); }
   };
   ctx.strokeStyle = D; ctx.lineWidth = cs * 0.045; ctx.lineCap = 'round';
-  if (face === 3) { // brýle
+  const happy = (cx) => { ctx.beginPath(); ctx.arc(cx, ey + er * 0.5, er * 0.85, Math.PI + 0.35, -0.35); ctx.stroke(); };   // zavřené veselé oko ^
+  const heart = (cx) => { const r = er * 0.62, y0 = ey - er * 0.15; ctx.fillStyle = '#ff3b5c'; ctx.beginPath(); ctx.arc(cx - r * 0.55, y0, r * 0.6, Math.PI, 0); ctx.arc(cx + r * 0.55, y0, r * 0.6, Math.PI, 0); ctx.lineTo(cx, y0 + r * 1.25); ctx.closePath(); ctx.fill(); ctx.lineWidth = cs * 0.025; ctx.stroke(); ctx.lineWidth = cs * 0.045; };
+  if (face === 5) { happy(-ex); happy(ex); }
+  else if (face === 6) { // překvapený: velké oči a zvednuté obočí
+    const o = er; ctx.fillStyle = '#fff'; for (const cx of [-ex, ex]) { ctx.beginPath(); ctx.arc(cx, ey, o * 1.15, 0, 7); ctx.fill(); ctx.fillStyle = D; ctx.beginPath(); ctx.arc(cx, ey, o * 0.4, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; }
+    ctx.beginPath(); ctx.arc(-ex, ey - er * 0.6, er * 1.1, Math.PI + 0.7, -0.7); ctx.moveTo(ex + er * 0.85, ey - er * 1.5); ctx.arc(ex, ey - er * 0.6, er * 1.1, Math.PI + 0.7, -0.7); ctx.stroke();
+  } else if (face === 7) { happy(-ex); eye(ex); }   // mrká
+  else if (face === 9) { heart(-ex); heart(ex); }   // zamilovaný
+  else if (face === 3) { // brýle
     eye(-ex); eye(ex);
     ctx.beginPath(); ctx.arc(-ex, ey, er * 1.35, 0, 7); ctx.moveTo(ex + er * 1.35, ey); ctx.arc(ex, ey, er * 1.35, 0, 7); ctx.moveTo(-ex + er * 1.35, ey); ctx.lineTo(ex - er * 1.35, ey); ctx.stroke();
   } else if (face === 4) { // pirát
@@ -226,6 +237,13 @@ function drawFace(ctx, cs, face, dir) {
   ctx.lineWidth = cs * 0.045; ctx.beginPath();
   if (face === 1) { ctx.moveTo(-cs * 0.1, cs * 0.2); ctx.lineTo(cs * 0.1, cs * 0.2); }
   else if (face === 2) ctx.arc(0, cs * 0.19, cs * 0.04, 0, 7);
+  else if (face === 5) { ctx.moveTo(-cs * 0.13, cs * 0.12); ctx.arc(0, cs * 0.12, cs * 0.13, 0, Math.PI); ctx.closePath(); ctx.fillStyle = D; ctx.fill(); }   // široký úsměv
+  else if (face === 6) { ctx.moveTo(cs * 0.06, cs * 0.2); ctx.arc(0, cs * 0.2, cs * 0.06, 0, 7); ctx.fillStyle = D; ctx.fill(); }   // „ó“
+  else if (face === 8) {   // knír a pod ním malý úsměv
+    ctx.fillStyle = D;
+    for (const s of [-1, 1]) { ctx.moveTo(0, cs * 0.12); ctx.quadraticCurveTo(s * cs * 0.1, cs * 0.06, s * cs * 0.2, cs * 0.12); ctx.quadraticCurveTo(s * cs * 0.12, cs * 0.17, 0, cs * 0.15); }
+    ctx.fill(); ctx.beginPath(); ctx.arc(0, cs * 0.17, cs * 0.05, 0.4, Math.PI - 0.4);
+  }
   else ctx.arc(0, cs * 0.12, cs * 0.1, 0.35, Math.PI - 0.35);
   ctx.stroke();
 }
@@ -255,6 +273,36 @@ function drawHat(ctx, cs, hat, color) {
     shape('#1d1f2b', () => ctx.roundRect(-cs * 0.15, top - cs * 0.34, cs * 0.3, cs * 0.32, cs * 0.03));
     shape('#1d1f2b', () => ctx.roundRect(-cs * 0.26, top - cs * 0.05, cs * 0.52, cs * 0.07, cs * 0.03));
     ctx.fillStyle = color; ctx.fillRect(-cs * 0.15, top - cs * 0.12, cs * 0.3, cs * 0.05);
+  } else if (hat === 8) { // svatozář
+    ctx.lineWidth = cs * 0.09; ctx.beginPath(); ctx.ellipse(0, top - cs * 0.16, cs * 0.21, cs * 0.065, 0, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = cs * 0.045; ctx.stroke(); ctx.strokeStyle = D; ctx.lineWidth = cs * 0.04;
+  } else if (hat === 9) { // kovbojský klobouk
+    shape('#9a6332', () => ctx.roundRect(-cs * 0.16, top - cs * 0.27, cs * 0.32, cs * 0.26, [cs * 0.1, cs * 0.1, 0, 0]));
+    shape('#9a6332', () => { ctx.moveTo(-cs * 0.38, top - cs * 0.1); ctx.quadraticCurveTo(0, top + cs * 0.06, cs * 0.38, top - cs * 0.1); ctx.quadraticCurveTo(0, top - cs * 0.01, -cs * 0.38, top - cs * 0.1); ctx.closePath(); });
+    ctx.fillStyle = '#4a2b14'; ctx.fillRect(-cs * 0.16, top - cs * 0.1, cs * 0.32, cs * 0.05);
+  } else if (hat === 10) { // kuchařská čepice
+    shape('#fff', () => { ctx.arc(-cs * 0.11, top - cs * 0.2, cs * 0.1, 0, 7); ctx.moveTo(cs * 0.21, top - cs * 0.2); ctx.arc(cs * 0.11, top - cs * 0.2, cs * 0.1, 0, 7); ctx.moveTo(cs * 0.12, top - cs * 0.27); ctx.arc(0, top - cs * 0.27, cs * 0.12, 0, 7); });
+    shape('#fff', () => ctx.roundRect(-cs * 0.17, top - cs * 0.17, cs * 0.34, cs * 0.17, cs * 0.03));
+  } else if (hat === 11) { // mašle
+    for (const s of [-1, 1]) shape('#e8414f', () => { ctx.moveTo(0, top - cs * 0.07); ctx.lineTo(s * cs * 0.22, top - cs * 0.2); ctx.lineTo(s * cs * 0.22, top + cs * 0.04); ctx.closePath(); });
+    shape('#e8414f', () => ctx.arc(0, top - cs * 0.07, cs * 0.06, 0, 7));
+  } else if (hat === 12) { // stavební helma
+    shape('#ffc21a', () => { ctx.arc(0, top - cs * 0.01, cs * 0.24, Math.PI, 0); ctx.closePath(); });
+    shape('#ffc21a', () => ctx.roundRect(-cs * 0.32, top - cs * 0.04, cs * 0.64, cs * 0.06, cs * 0.03));
+    shape('#ffc21a', () => ctx.roundRect(-cs * 0.04, top - cs * 0.26, cs * 0.08, cs * 0.22, cs * 0.03));
+  } else if (hat === 13) { // párty čepička (nakřivo, ať se neplete se šipkou směru)
+    shape('#b04ae0', () => { ctx.moveTo(-cs * 0.17, top); ctx.lineTo(cs * 0.17, top - cs * 0.02); ctx.lineTo(cs * 0.12, top - cs * 0.34); ctx.closePath(); });
+    ctx.fillStyle = '#ffd23f'; for (const [dx, dy] of [[-0.06, -0.06], [0.07, -0.1], [0.05, -0.2]]) { ctx.beginPath(); ctx.arc(cs * dx, top + cs * dy, cs * 0.03, 0, 7); ctx.fill(); }
+    shape('#ffd23f', () => ctx.arc(cs * 0.12, top - cs * 0.36, cs * 0.06, 0, 7));
+  } else if (hat === 14) { // kytka za uchem
+    const fx = cs * 0.2, fy = top - cs * 0.04;
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; shape('#ff8fc8', () => ctx.arc(fx + Math.cos(a) * cs * 0.08, fy + Math.sin(a) * cs * 0.08, cs * 0.06, 0, 7)); }
+    shape('#ffd23f', () => ctx.arc(fx, fy, cs * 0.05, 0, 7));
+  } else if (hat === 15) { // půllitr na hlavě
+    ctx.lineWidth = cs * 0.05; ctx.beginPath(); ctx.arc(cs * 0.13, top - cs * 0.13, cs * 0.07, -1.3, 1.3); ctx.stroke(); ctx.lineWidth = cs * 0.04;
+    shape('#f2b632', () => ctx.roundRect(-cs * 0.13, top - cs * 0.26, cs * 0.25, cs * 0.26, cs * 0.03));
+    const foam = [[-0.09, 0.06], [0, 0.07], [0.08, 0.06]];
+    for (const [fill, add] of [[D, 0.025], ['#fff8e6', 0]]) { ctx.fillStyle = fill; ctx.beginPath(); for (const [dx, r] of foam) { ctx.moveTo(cs * (dx + r + add), top - cs * 0.27); ctx.arc(cs * dx, top - cs * 0.27, cs * (r + add), 0, 7); } ctx.fill(); }
   }
 }
 
