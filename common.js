@@ -3,7 +3,8 @@
 
 const PEER_PREFIX = 'pivovar-hra-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPRSTUVXYZ';
-const COLORS = ['#ff5a6b', '#4fd1ff', '#5be38b', '#ffc04d', '#c77dff', '#ff8fd1'];
+const COLORS = ['#ff5a6b', '#ff8a3d', '#ffc04d', '#fff35c', '#c6f04a', '#5be38b', '#2ee6c8', '#4fd1ff', '#5b8cff', '#8c7dff', '#c77dff', '#ff4dd8', '#ff8fd1', '#e0457b',
+  '#ffc2a8', '#ffe9a8', '#b5f5d0', '#b8e2ff', '#e3c8ff', '#f4f1ea'];
 const PROGRAM_SECONDS = 45;
 
 const $ = (id) => document.getElementById(id);

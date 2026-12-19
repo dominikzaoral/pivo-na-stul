@@ -63,8 +63,8 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 .opts button{padding:8px 10px;font-size:14px}
 .opts button.sel{border-color:var(--acc);color:#fff;background:#6a4512}
 .colorPick{display:flex;flex-direction:column;align-items:center;gap:4px}
-.colors{display:flex;gap:8px;justify-content:center}
-.colors button{width:42px;height:42px;border-radius:50%;padding:0;border:3px solid #2b1b11;font-size:17px;color:#2b1b11;font-weight:800}
+.colors{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;max-width:330px;margin:0 auto}
+.colors button{width:38px;height:38px;border-radius:50%;padding:0;border:3px solid #2b1b11;font-size:17px;color:#2b1b11;font-weight:800}
 .colors button.sel{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
 .colors button.sel:disabled{opacity:1}
 .roster li .tag.wait{color:var(--dim);border-color:var(--line)}
@@ -257,7 +257,7 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 <script>
   // verze hry: při každém vydání zvýšit – soubory se pak nevezmou ze staré mezipaměti
   // a mobil s jinou verzí, než má tablet, se sám obnoví
-  window.VER = '20261219d';
+  window.VER = '20261219e';
   ['maps', 'rules', 'common', 'napoveda', 'komentator', 'host', 'client'].forEach((n) => document.write(`<script src="${n}.js?v=${window.VER}"><\/script>`));
 </script>
 </body>
