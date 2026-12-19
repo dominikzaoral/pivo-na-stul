@@ -37,9 +37,17 @@ const Client = (() => {
 
   function connect() {
     const c = peer.connect(PEER_PREFIX + code, { reliable: true });
-    conn = c;
-    c.on('open', () => { lost = 0; lastHost = Date.now(); c.send({ t: 'hello', name, look, dev: device() }); });
-    c.on('data', onData);
+    const old = conn; conn = c;
+    if (old && old.open) { try { old.close(); } catch (e) { /* už je zavřené */ } }
+    // po výpadku smí žít jen jedno spojení: vyhraje to, které se otevře první, ostatní se zavřou
+    // (dvě živá spojení = tablet pinguje jedno, mobil odpovídá druhým a „taken“ ze starého ho odstaví)
+    c.on('open', () => {
+      if (c !== conn && conn && conn.open) { try { c.close(); } catch (e) { /* nic */ } return; }
+      const other = conn; conn = c;
+      if (other && other !== c) { try { other.close(); } catch (e) { /* nic */ } }
+      lost = 0; lastHost = Date.now(); c.send({ t: 'hello', name, look, dev: device() });
+    });
+    c.on('data', (m) => { if (c === conn) onData(m); });   // zprávy starého spojení se ignorují
     c.on('close', () => { if (c !== conn || taken) return; lost = lost || Date.now(); status('Spojení s tabletem se ztratilo. Zkouším to znovu…', true); setTimeout(retry, 3000); });
   }
   function retry() { if (taken || (conn && conn.open)) return; lastTry = Date.now(); peer.open ? connect() : peer.reconnect(); }
@@ -121,6 +129,7 @@ const Client = (() => {
     if (m.t === 'shop') onShop(m);
     if (m.t === 'shopErr') { shopErr = m.msg; renderShop(); }
     if (m.t === 'mods' && deal) { deal.mods = m.mods; deal.event = m.event; buildMap(deal); if ($('mini')) drawMini(); }
+    if (m.t === 'others' && deal) { deal.others = m.others || []; if ($('mini')) drawMini(); }
     if (m.t === 'timer') timerEnd = Date.now() + m.ms;
     if (m.t === 'hit') { toast(m.text); navigator.vibrate && navigator.vibrate(m.me ? [40, 40, 40] : 30); return; }   // zásah při jízdě
     if (m.t === 'pause') { pausedNow = !!m.on; $('cPause').classList.toggle('hidden', !pausedNow); if (pausedNow) $('upsSheet').classList.add('hidden'); }
@@ -205,9 +214,8 @@ const Client = (() => {
         <div class="opts faceOpts">${[0, 1, 2, 3].map((d) => `<button data-face="${d}" class="${deal.me.dir === d ? 'sel' : ''}">${['↑', '→', '↓', '←'][d]}${d === deal.me.faceDef ? ` <small>${deal.mode === 'coop' ? 'doprostřed' : 'k zastávce'}</small>` : ''}</button>`).join('')}</div></div>` : ''}
       <div class="hint">${sent === 'down' ? 'Odstávka: robot toto kolo stojí a celý se opraví. Čekáme na ostatní…' : sent ? 'Program odeslán. Čekáme na ostatní…' : deal.mode === 'coop' ? 'Karty nikomu neukazuj – řekni nahlas, kudy pojedeš. Bouračka poškodí oba roboty.' : 'Ťukni na kartu, přidá se do dalšího kroku. Ťuknutím na krok ji vrátíš.'}</div>
       <div class="slots">${slots.map((c, s) => cardHtml(c, deal.locked[s] ? 'lock' : '', `data-s="${s}"`)).join('')}</div>
-      ${sent ? '' : `<div class="hand">${deal.hand.map((c) => cardHtml(c, usedIds.has(c.id) ? 'used' : '', `data-c="${c.id}"`)).join('')}</div>
-      ${deal.me.newHand ? '<button id="bNewHand">♻️ Vyměnit karty v ruce (Nová ruka)</button>' : ''}
-      <div class="row sendRow"><button class="grow" id="bDown">Odstávka</button><button class="pri grow" id="bSend" ${full ? '' : 'disabled'}>Odeslat program</button></div>
+      ${sent ? '' : `<div class="hand${deal.hand.length > 10 ? ' wide' : ''}">${deal.hand.map((c) => cardHtml(c, usedIds.has(c.id) ? 'used' : '', `data-c="${c.id}"`)).join('')}</div>
+      <div class="row sendRow"><button class="grow" id="bDown">Odstávka</button>${deal.me.newHand ? '<button id="bNewHand" class="nh">♻️ Nová ruka</button>' : ''}<button class="pri grow" id="bSend" ${full ? '' : 'disabled'}>Odeslat program</button></div>
       ${deal.hand.some((c) => c.k === 'X') ? `<div class="evt">🎲 <b>Červené karty: ${deal.hand.filter((c) => c.k === 'X').length}</b> (za pád). Náhodný pohyb jede v kroku jako poslední (priorita 0), náhled za ním cestu nezná. Karta položená do programu zmizí, odstávka zahodí všechny.</div>` : ''}
       ${!deal.me.reboot && deal.me.dmg >= 7 ? `<div class="evt">🔧 <b>Poškození ${deal.me.dmg}/10.</b> Odstávka tě celou opraví${deal.hand.some((c) => c.k === 'X') ? ' a zahodí červené karty' : ''} – jinak hrozí rozpad a zamčené kroky.</div>` : ''}
       ${secretHtml(deal.secret)}
@@ -231,7 +239,7 @@ const Client = (() => {
       }));
       let nhAsk = 0;   // Nová ruka je jednorázová: potvrdit druhým ťuknutím
       if ($('bNewHand')) $('bNewHand').onclick = () => {
-        if (Date.now() - nhAsk > 4000) { nhAsk = Date.now(); $('bNewHand').textContent = '♻️ Opravdu vyměnit? Ťukni znovu'; return; }
+        if (Date.now() - nhAsk > 4000) { nhAsk = Date.now(); $('bNewHand').textContent = '♻️ Opravdu? Ťukni znovu'; return; }
         send({ t: 'newhand' }); slots = slots.map((c, i) => (deal.locked[i] ? c : null));
       };
       $('bSend').onclick = () => { send({ t: 'program', slots: slots.map((c) => c.id) }); sent = true; renderProgram(); };
@@ -505,10 +513,11 @@ const Client = (() => {
   }
 
   // krátká zpráva přes obrazovku (zásahy při jízdě)
-  let toastT = 0;
+  let toastT = 0, toasts = [];
   function toast(text) {
-    const el = $('cToast'); el.textContent = text; el.classList.remove('hidden');
-    clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), 2200);
+    const el = $('cToast'); toasts = toasts.concat(text).slice(-4);   // zprávy z téže chvíle se skládají pod sebe
+    el.innerHTML = toasts.map((t) => `<div>${esc(t)}</div>`).join(''); el.classList.remove('hidden');
+    clearTimeout(toastT); toastT = setTimeout(() => { el.classList.add('hidden'); toasts = []; }, 2200 + 800 * (toasts.length - 1));
   }
   // pod okrajem je ještě něco (karty, tajný úkol) → šipka „níž“
   function moreHint() {

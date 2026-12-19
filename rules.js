@@ -452,9 +452,9 @@ const Upgrades = {
   check(st, r, id) {
     const u = UPGRADES[id];
     if (!u) return 'Neznámé vylepšení.';
+    if (u.perm && has(r, id)) return 'Už ho máš.';
     if ((r.energy || 0) < Upgrades.cost(st, id)) return 'Málo energie.';
     if (r.dead) return 'Robot je mimo hru.';
-    if (u.perm && has(r, id)) return 'Už ho máš.';
     if (id === 'oprava' && !r.dmg) return 'Nemáš žádné poškození.';
     if (id === 'odemceni' && !Rules.locked(r)) return 'Nemáš zamčené kroky.';
     if (id === 'natoceni' && r.reboot) return 'Po restartu natočíš robota zdarma.';
