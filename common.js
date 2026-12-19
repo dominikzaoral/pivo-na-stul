@@ -361,6 +361,7 @@ function homeInit() {
     localStorage.setItem('pivovar-name', n); sessionStorage.setItem('pivovar-join', c); keepAwake(); Client.start(c, n);
   };
   if (code) { $('btnHost').classList.add('hidden'); $('joinName').focus(); }
+  if (code && sessionStorage.getItem('pivovar-autojoin') && $('joinName').value) { sessionStorage.removeItem('pivovar-autojoin'); $('btnJoin').click(); }   // po obnovení kvůli nové verzi
   else if (sessionStorage.getItem('pivovar-save')) $('btnHost').textContent = '↩ Pokračovat v rozehrané hře (tablet)';   // po obnovení tabletu je hned vidět, že hra běží
   if (typeof Peer === 'undefined') $('homeMsg').textContent = 'Nenačetla se knihovna PeerJS – je zařízení online?';
 }

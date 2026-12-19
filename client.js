@@ -46,7 +46,7 @@ const Client = (() => {
       if (c !== conn && conn && conn.open) { try { c.close(); } catch (e) { /* nic */ } return; }
       const other = conn; conn = c;
       if (other && other !== c) { try { other.close(); } catch (e) { /* nic */ } }
-      lost = 0; lastHost = Date.now(); c.send({ t: 'hello', name, look, dev: device(), color: localStorage.getItem('pivovar-color') || '' });
+      lost = 0; lastHost = Date.now(); c.send({ t: 'hello', name, look, dev: device(), color: localStorage.getItem('pivovar-color') || '', ver: window.VER });
     });
     c.on('data', (m) => { if (c === conn) onData(m); });   // zprávy starého spojení se ignorují
     c.on('close', () => { if (c !== conn || taken) return; lost = lost || Date.now(); status('Spojení s tabletem se ztratilo. Zkouším to znovu…', true); setTimeout(retry, 3000); });
@@ -129,6 +129,13 @@ const Client = (() => {
     if (m.t === 'ping') { send({ t: 'pong' }); return; }
     if (m.t === 'busy') { taken = true; status(`Robot ${m.name} se před chvílí odpojil z jiného telefonu. Jestli je tvůj, zkus to znovu za ${m.s} s, nebo se připoj s jiným jménem.`, true, true); return; }
     if (m.t === 'full') status('Hra je plná (6 robotů).');
+    if (m.t === 'hello' && m.ver && m.ver !== window.VER) {   // tablet má jinou verzi: jednou obnovit stránku (bez mezipaměti) a připojit se znovu
+      if (sessionStorage.getItem('pivovar-reload') !== m.ver) {
+        sessionStorage.setItem('pivovar-reload', m.ver); sessionStorage.setItem('pivovar-autojoin', '1'); taken = true;
+        status('Načítám novou verzi hry…'); location.replace(`${location.pathname}?j=${code}&r=${Date.now()}`); return;
+      }
+      toast('Tablet a mobil mají jinou verzi hry. Obnov stránku na tabletu.');
+    }
     if (m.t === 'hello') { name = m.name; color = m.color; gar.running = !!m.running; top(); if (!m.racing) garage(m.running ? 'Závod právě běží, přidáš se do dalšího. Zatím si vyšňoř robota.' : 'Jsi v garáži. Než tablet spustí hru, vyšňoř si robota.'); else if (!deal && !shop) status(m.phase === 'exec' || m.phase === 'reveal' ? 'Připojeno. Kolo právě jede – sleduj tablet, karty dostaneš v dalším kole.' : 'Připojeno. Hra pokračuje, jakmile budou všichni zpět.'); }
     if (m.t === 'taken') { taken = true; status('Robota převzalo jiné zařízení se stejným jménem.', true, true); }
     if (m.t === 'garage') { gar = { ready: !!m.ready, running: !!m.running, taken: m.taken || [] }; color = m.color; top(); if ($('gar')) garage(garText); return; }
@@ -162,7 +169,7 @@ const Client = (() => {
     const ready = gar.running
       ? '<div class="hint">Připraven ťukneš, až závod skončí.</div>'
       : `<div class="row sendRow"><button class="pri grow" id="gReady" ${!gar.ready && mineLock ? 'disabled' : ''}>${gar.ready ? '✓ Připraven – ťukni pro úpravu' : mineLock ? `Barvu už má ${esc(mineLock.name)} – vyber jinou` : 'Připraven'}</button></div>
-        <div class="hint">${gar.ready ? 'Čekáme na ostatní. Hru spustí tablet, až budou všichni připraveni.' : 'Až budeš mít robota hotového, ťukni na Připraven. Barva se tím zamkne ostatním.'}</div>`;
+        <div class="hint">${gar.ready ? 'Čekáme na ostatní a na start z tabletu.' : 'Až budeš mít robota hotového, ťukni na Připraven. Barva se tím zamkne ostatním.'}</div>`;
     $('cBody').innerHTML = `<div class="garage"><div class="sub" style="text-align:center">${esc(text)}</div><canvas id="gar" width="360" height="360"></canvas>
       <div class="pick colorPick"><small>Barva</small><div class="colors">${colors}</div></div>
       ${row('hat', 'Na hlavě', LOOK.hats)}${row('face', 'Obličej', LOOK.faces)}${row('quip', 'Hláška', LOOK.quips)}

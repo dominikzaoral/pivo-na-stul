@@ -254,12 +254,11 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>/* záloha, když unpkg nejede */ window.Peer || document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>'); window.qrcode || document.write('<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"><\/script>');</script>
-<script src="maps.js"></script>
-<script src="rules.js"></script>
-<script src="common.js"></script>
-<script src="napoveda.js"></script>
-<script src="komentator.js"></script>
-<script src="host.js"></script>
-<script src="client.js"></script>
+<script>
+  // verze hry: při každém vydání zvýšit – soubory se pak nevezmou ze staré mezipaměti
+  // a mobil s jinou verzí, než má tablet, se sám obnoví
+  window.VER = '20261219c';
+  ['maps', 'rules', 'common', 'napoveda', 'komentator', 'host', 'client'].forEach((n) => document.write(`<script src="${n}.js?v=${window.VER}"><\/script>`));
+</script>
 </body>
 </html>

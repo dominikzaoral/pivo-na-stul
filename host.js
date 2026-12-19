@@ -105,7 +105,7 @@ const Host = (() => {
       if (!m || typeof m !== 'object') return;
       if (m.t === 'hello') {   // jen první hello na spojení; jméno musí být text
         if (players.some((x) => x.conn === conn)) return;
-        return hello(conn, (typeof m.name === 'string' && m.name.trim() ? m.name.trim() : 'Robot').slice(0, 12), m.look, typeof m.dev === 'string' ? m.dev.slice(0, 40) : '', m.color);
+        return hello(conn, (typeof m.name === 'string' && m.name.trim() ? m.name.trim() : 'Robot').slice(0, 12), m.look, typeof m.dev === 'string' ? m.dev.slice(0, 40) : '', m.color, m.ver);
       }
       const p = players.find((x) => x.conn === conn);
       if (p) { p.seen = Date.now(); if (m.t !== 'pong') onMsg(p, m); }
@@ -137,7 +137,7 @@ const Host = (() => {
 
   // barva, kterou si mobil pamatuje z minula (jen když ji nikdo jiný nemá)
   const wantColor = (p, c) => (COLORS.includes(c) && !players.some((q) => q !== p && q.color === c) ? c : null);
-  function hello(conn, name, look, dev, want) {
+  function hello(conn, name, look, dev, want, ver) {
     let p = players.find((x) => x.name.toLowerCase() === name.toLowerCase());
     if (p && p.conn !== conn) {
       // tentýž telefon (stejné zařízení, u starého uložení stejný vzhled) robota převezme hned;
@@ -159,8 +159,9 @@ const Host = (() => {
     }
     p.conn = conn; p.online = true; p.look = cleanLook(look); p.seen = Date.now(); if (dev) p.dev = dev;
     if (!p.color) p.color = savedColor(p.name) || wantColor(p, want) || freeColor();
+    p.ver = ver || '';   // mobil se starou verzí (bez obnovení stránky) ukáže tablet v lobby
     p.garSig = '';   // garáž (barvy, připravenost) mobilu pošle refresh znovu
-    send(p, { t: 'hello', name: p.name, color: p.color, racing: p.racing, running: !!st && !p.racing, phase });
+    send(p, { t: 'hello', name: p.name, color: p.color, racing: p.racing, running: !!st && !p.racing, phase, ver: window.VER });
     if (p.racing && phase === 'program' && !p.submitted && timerEnd && timerEnd - Date.now() < 20000) {   // návrat po výpadku: aspoň 20 s na program
       timerEnd = Date.now() + 20000; racers().filter((x) => x !== p).forEach((x) => send(x, { t: 'timer', ms: 20000 }));
     }
@@ -200,7 +201,7 @@ const Host = (() => {
     const all = players.concat(wait);
     $('hostRoster').classList.toggle('many', all.length >= 4);   // od 4 hráčů dva sloupce – lobby se vejde na 1024×768
     $('hostRoster').innerHTML = all.length
-      ? all.map((p) => `<li class="${p.online ? '' : 'off'}"><span class="who"><canvas data-r="${p.id}" width="88" height="88"></canvas>${esc(p.name)}</span><span class="tag ${p.online && !p.ready ? 'wait' : ''}">${p.online ? (p.ready ? '✓ připraven' : '⏳ vybírá') : p.wait ? 'čeká se' : 'bez spojení'}</span></li>`).join('')
+      ? all.map((p) => `<li class="${p.online ? '' : 'off'}"><span class="who"><canvas data-r="${p.id}" width="88" height="88"></canvas>${esc(p.name)}</span><span class="tag ${p.online && !p.ready ? 'wait' : ''}">${p.online ? (p.ver !== window.VER ? '⚠ obnov stránku' : p.ready ? '✓ připraven' : '⏳ vybírá') : p.wait ? 'čeká se' : 'bez spojení'}</span></li>`).join('')
       : '<li class="off">Zatím nikdo…</li>';
     $('hostRoster').querySelectorAll('canvas').forEach((c) => {
       const p = all.find((x) => x.id === c.dataset.r);
@@ -209,12 +210,12 @@ const Host = (() => {
     startBtn(); garageAll();
     renderSide();
   }
-  // Start jde ťuknout, až jsou všichni připojení v garáži připravení
+  // Start jde vždy (s aspoň jedním hráčem); tlačítko jen ukáže, kolik je připraveno
   function startBtn() {
-    const on = players.filter((p) => p.online), wait = on.filter((p) => !p.ready), b = $('btnStart');
-    b.disabled = !on.length || wait.length > 0;
+    const on = players.filter((p) => p.online), ready = on.filter((p) => p.ready).length, b = $('btnStart');
+    b.disabled = !on.length;
     if (Date.now() - startAsk < 3800) return;   // běží dotaz na zahození rozehrané hry
-    b.textContent = on.length && wait.length ? `Čekáme, až bude připraven: ${wait.map((p) => p.name).join(', ')}` : mode === 'coop' ? 'Začít směnu' : 'Start závodu';
+    b.textContent = (mode === 'coop' ? 'Začít směnu' : 'Start závodu') + (on.length && ready < on.length ? ` (připraveno ${ready}/${on.length})` : '');
   }
   // garáž mobilům mimo závod: vlastní barva, připravenost a barvy zamčené ostatními (připravení a hrající) – posílá se jen změna
   function garageAll() {
@@ -238,6 +239,9 @@ const Host = (() => {
   function startRace() {
     const map = loadMap(mapId, mode === 'coop' ? null : stops), starts = shuffle(map.starts);
     dropOffline();
+    // nepřipravený hráč mohl mít stejnou barvu jako jiný: dostane volnou (připravení mají barvy jisté)
+    const used = new Set(players.filter((p) => p.ready).map((p) => p.color));
+    players.filter((p) => !p.ready).forEach((p) => { if (used.has(p.color)) p.color = COLORS.find((c) => !used.has(c) && !players.some((q) => q !== p && q.color === c)) || p.color; used.add(p.color); });
     players.forEach((p, i) => {
       Object.assign(p, { racing: true, x: starts[i][0], y: starts[i][1], dir: 0, dmg: 0, next: 1, rx: starts[i][0], ry: starts[i][1], dead: false, down: false, prog: [], prev: [], energy: Upgrades.START_ENERGY, ups: [], tmp: {},
         loaded: false, wreck: false, fell: false, ghost: false, secret: null, draft: null, submitted: false, reboot: false, junk: 0 });
