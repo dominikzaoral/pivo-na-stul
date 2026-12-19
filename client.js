@@ -5,9 +5,9 @@ const Client = (() => {
   let peer = null, conn = null, code = '', name = '', color = null;
   let deal = null, map = null, slots = [], sent = false, timerEnd = 0, execProg = null, reg = -1;
   let people = [], reactOn = false, reactTo = null, reactAt = 0, revealMsg = null;   // reakce a odhalení programů
-  let shop = null, shopEnd = 0, sel = null, shopErr = '';   // obchod s vylepšeními
+  let shop = null, shopEnd = 0, sel = null, shopErr = '', notesRound = 0;   // obchod s vylepšeními
   let mine = null;   // moje energie a vylepšení {energy, ups, tmp, mode, secret}
-  let ghostSel = null, ghostSent = false, whyMsg = '', lastSecret = '';   // skřítek po pádu: vybrané pole pro louži
+  let ghostSel = null, ghostSent = false, whyMsg = '', lastSecret = '', notes = [];   // notes = co na mě kdo použil v obchodě   // skřítek po pádu: vybrané pole pro louži
   // pohled mini mapy: z = přiblížení (1 = celý plán), cx/cy = střed v políčkách; drží se přes kola
   let view = { z: 1, cx: 0, cy: 0, mapId: null };
   let lost = 0, autoNote = 0, lastTry = 0, taken = false, lastHost = 0, pausedNow = false;   // kdy se ztratilo spojení (zkouší se znovu 2 minuty); kolik karet doplnil tablet
@@ -88,7 +88,7 @@ const Client = (() => {
   $('cInfo').onclick = () => {
     if (!deal) return;
     toast(deal.mode === 'coop' ? '🍺 = vezeš sud · obsloužené stoly / cíl · 🔧 = poškození (10 = rozpad)'
-      : `→ = další zastávka (🏁 = cíl) · 🔧 = poškození (10 = rozpad) · ${deal.limit ? '⏰ = kolo / poslední kolo' : 'kolo = číslo kola'}`);
+      : `→ = další zastávka (🏁 = cíl) · 🔧 = poškození (10 = rozpad) · ${deal.limit ? '⏰ = kolo / poslední kolo' : 'kolo = číslo kola'} · ⚡ = energie · 🧰 = trvalá vylepšení (ťukni na ně)`);
   };
   // řádek s událostí kola a tajným úkolem
   // short = při programování jen jeden řádek (ťuknutím se rozbalí), ať karty a Odeslat zůstanou na obrazovce
@@ -137,6 +137,7 @@ const Client = (() => {
     if (m.t === 'mods' && deal) { deal.mods = m.mods; deal.event = m.event; buildMap(deal); if ($('mini')) drawMini(); }
     if (m.t === 'others' && deal) { deal.others = m.others || []; if ($('mini')) drawMini(); }
     if (m.t === 'timer') timerEnd = Date.now() + m.ms;
+    if (m.t === 'note') { notes.push(m.text); toast(m.text); navigator.vibrate && navigator.vibrate([40, 40, 40]); if (shop) renderShop(); return; }
     if (m.t === 'hit') { toast(m.text); navigator.vibrate && navigator.vibrate(m.me ? [40, 40, 40] : 30); return; }   // zásah při jízdě
     if (m.t === 'pause') { pausedNow = !!m.on; $('cPause').classList.toggle('hidden', !pausedNow); if (pausedNow) $('upsSheet').classList.add('hidden'); }
     if (m.t === 'auto') { autoNote = m.n || 0; navigator.vibrate && navigator.vibrate(300); }
@@ -269,19 +270,40 @@ const Client = (() => {
       };
     }
     bindMini();
+    fitView();
     syncReset();
     drawMini();
+  }
+
+  // přiblížená mapa: výřez vždy ukáže robota i celou známou cestu náhledu (posune se, případně oddálí)
+  function fitView() {
+    const c = $('mini');
+    if (!c || !c.clientWidth || !deal || sent || view.z <= 1.01) return;
+    const me = deal.me, path = Rules.preview(map, { ...me, rx: me.x, ry: me.y }, slots), pts = [[me.x, me.y]];
+    for (let i = 0; i < path.length; i++) {
+      const p = path[i]; if (!slots[i] || p.unknown) break;
+      pts.push(...(p.cells || []), [p.x, p.y]); if (p.dead) break;
+    }
+    const cl = (v, n) => Math.max(0, Math.min(n - 1, v)), xs = pts.map((q) => cl(q[0], map.w)), ys = pts.map((q) => cl(q[1], map.h));
+    const M = 0.5, x0 = Math.min(...xs) - M, x1 = Math.max(...xs) + 1 + M, y0 = Math.min(...ys) - M, y1 = Math.max(...ys) + 1 + M;
+    let g = geom(c);
+    const need = Math.max((x1 - x0) / (g.w / g.cs), (y1 - y0) / (g.H / g.cs));
+    if (need > 1) { view.z = Math.max(1, view.z / need); g = geom(c); }
+    const vw = g.w / g.cs, vh = g.H / g.cs;
+    if (x0 < view.cx - vw / 2) view.cx = x0 + vw / 2; else if (x1 > view.cx + vw / 2) view.cx = x1 - vw / 2;
+    if (y0 < view.cy - vh / 2) view.cy = y0 + vh / 2; else if (y1 > view.cy + vh / 2) view.cy = y1 - vh / 2;
   }
 
   // ---------- mini mapa: přiblížení dvěma prsty, posun jedním, dvojité ťuknutí přiblíží/oddálí ----------
   function geom(c) {
     const dpr = Math.min(2, devicePixelRatio || 1), w = c.clientWidth * dpr, h = c.clientHeight * dpr;
-    const T = map.w > 13 && view.z <= 1.01 ? 40 * dpr : 0;   // celý velký plán: nahoře pruh pro tlačítko Přiblížit, ať nezakrývá pole
-    const cs = Math.min(w / map.w, (h - T) / map.h) * view.z;
+    // nahoře pruh pro tlačítko Celý plán / Přiblížit (velký plán vždy, malý jen při přiblížení) – tlačítko nikdy nezakryje pole
+    const T = map.w > 13 || view.z > 1.01 ? 40 * dpr : 0, H = h - T;
+    const cs = Math.min(w / map.w, H / map.h) * view.z;
     // střed nesmí plán odjet z obrazovky
     const clamp = (v, size, px) => (size * cs <= px ? size / 2 : Math.max(px / 2 / cs, Math.min(size - px / 2 / cs, v)));
-    view.cx = clamp(view.cx, map.w, w); view.cy = clamp(view.cy, map.h, h);
-    return { dpr, w, h, cs, ox: w / 2 - view.cx * cs, oy: (h + T) / 2 - view.cy * cs };
+    view.cx = clamp(view.cx, map.w, w); view.cy = clamp(view.cy, map.h, H);
+    return { dpr, w, h, T, H, cs, ox: w / 2 - view.cx * cs, oy: T + H / 2 - view.cy * cs };
   }
 
   function bindMini() {
@@ -291,7 +313,7 @@ const Client = (() => {
     const zoomAt = (px, py, f) => {
       const g = geom(c), mx = (px - g.ox) / g.cs, my = (py - g.oy) / g.cs; // políčko pod prsty
       const z = Math.max(1, Math.min(MAX_ZOOM, view.z * f)), cs = g.cs / view.z * z;
-      view.z = z; view.cx = mx - (px - g.w / 2) / cs; view.cy = my - (py - g.h / 2) / cs;
+      view.z = z; view.cx = mx - (px - g.w / 2) / cs; view.cy = my - (py - g.T - g.H / 2) / cs;
     };
     const state = () => { const a = [...pts.values()]; return a.length >= 2 ? { mx: (a[0][0] + a[1][0]) / 2, my: (a[0][1] + a[1][1]) / 2, d: Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) } : { mx: a[0][0], my: a[0][1], d: 0 }; };
     c.onpointerdown = (e) => { try { c.setPointerCapture(e.pointerId); } catch (err) { /* simulovaný dotyk */ } pts.set(e.pointerId, local(e)); last = state(); moved = false; };
@@ -353,6 +375,8 @@ const Client = (() => {
     shop = m; deal = null; shopEnd = Date.now() + (m.myTurn ? m.left : m.count);
     if (fresh || !m.myTurn || !m.offer.some((o) => o.k === (sel && sel.k))) sel = null;
     if (fresh) shopErr = '';
+    if (m.round !== notesRound) notes = [];   // poznámky platí jen pro toto kolo
+    notesRound = m.round;
     color = m.me.color;
     mine = { energy: m.me.energy, ups: m.me.ups || [], tmp: m.me.tmp || {}, mode: m.mode, secret: m.secret };
     top(`🔧 ${m.me.dmg}`);
@@ -382,13 +406,14 @@ const Client = (() => {
     }
     $('cBody').innerHTML = `<div class="shop">
       ${eventHtml(m.event)}
+      ${notes.map((t) => `<div class="evt">${esc(t)}</div>`).join('')}
       <div class="sub" style="text-align:center">${head}</div>
       ${me.skip ? '<div class="hint" style="text-align:center">Z nabídky teď nic nemůžeš koupit ani použít (málo ⚡ nebo nejde použít), tvůj nákup se přeskočil.</div>' : ''}
       <div class="hint">Tvoje vylepšení (${me.ups.length}/${Upgrades.MAX_PERM}): ${me.ups.length ? me.ups.map((id) => `${UPGRADES[id].icon} ${esc(UPGRADES[id].name)}`).join(' · ') : 'zatím žádné'}</div>
       ${m.offer.length ? m.offer.map((o) => card(o) + (sel && sel.k === o.k ? pick : '')).join('') : '<div class="hint">Nabídka je vyprodaná.</div>'}
       ${shopErr ? `<div class="why" style="text-align:center">${esc(shopErr)}</div>` : ''}
-      ${m.myTurn ? '<button id="bPass">Nechci nic</button>' : ''}
       <div class="hint">Pořadí: ${m.order.map((o) => `<span style="color:${o.color};opacity:${o.done ? 0.45 : 1}">${o.id === m.buyer && !m.count ? '▶ ' : ''}${esc(o.name)}${o.skip ? ' (nic)' : o.late ? ' (čas)' : o.done ? ' ✓' : ''}</span>`).join(' · ')}</div>
+      <div class="row sendRow">${m.myTurn ? '<button id="bPass" class="grow">Nechci nic</button>' : ''}</div>
     </div>`;
     if (!m.myTurn) return;
     $('cBody').querySelectorAll('.upg').forEach((el) => (el.onclick = () => {
@@ -415,7 +440,7 @@ const Client = (() => {
       : `<div class="sub" style="font-size:22px">${prog.length ? 'Roboti jedou – sleduj tablet!' : 'Odstávka – robot stojí a opravuje se.'}</div>
         ${autoNote ? `<div class="evt">⏱ Čas vypršel: ${autoNote === 1 ? '1 krok doplněn' : autoNote < 5 ? `${autoNote} kroky doplněny` : `${autoNote} kroků doplněno`} náhodnou kartou.</div>` : ''}
         <div class="slots" style="width:100%">${prog.map((c, i) => cardHtml(c, i === reg ? 'now' : '')).join('')}</div>`;
-    $('cBody').innerHTML = `<div class="screen center" style="position:static;flex:1">${whyMsg ? `<div class="evt">${esc(whyMsg)}</div>` : ''}${main}${reactHtml()}</div>`;
+    $('cBody').innerHTML = `<div class="screen center" style="position:static;flex:1">${notes.concat(whyMsg || []).map((t) => `<div class="evt" style="white-space:pre-line;text-align:left">${esc(t)}</div>`).join('')}${main}${reactHtml()}</div>`;
     bindReacts();
   }
 
@@ -441,7 +466,7 @@ const Client = (() => {
 
   function drawMini() {
     const c = $('mini'); if (!c) return;
-    const { w, h, cs, ox, oy } = geom(c);
+    const { w, h, T, H, cs, ox, oy } = geom(c);
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#2b1b11'; ctx.fillRect(0, 0, w, h);
@@ -485,8 +510,8 @@ const Client = (() => {
       const tx = ox + (cp[0] + 0.5) * cs, ty = oy + (cp[1] + 0.5) * cs;
       // přiblížená mapa: zastávka mimo výřez → šipka na okraji ukazuje, kudy k ní
       const m = Math.min(Math.max(18, cs * 0.5), h * 0.09);   // odznak se šipkou: stejně malý i při velkém přiblížení
-      if (tx < 0 || ty < 0 || tx > w || ty > h) {
-        const cx = w / 2, cy = h / 2, dx = tx - cx, dy = ty - cy, k = Math.min((w / 2 - m) / Math.abs(dx || 1e-6), (h / 2 - m) / Math.abs(dy || 1e-6));
+      if (tx < 0 || ty < T || tx > w || ty > h) {
+        const cx = w / 2, cy = T + H / 2, dx = tx - cx, dy = ty - cy, k = Math.min((w / 2 - m) / Math.abs(dx || 1e-6), (H / 2 - m) / Math.abs(dy || 1e-6));
         const ax = cx + dx * k, ay = cy + dy * k, a = Math.atan2(dy, dx), r = m * 0.8;
         ctx.save(); ctx.translate(ax, ay);
         ctx.fillStyle = '#2b1b11e6'; ctx.strokeStyle = '#ffc04d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.stroke();

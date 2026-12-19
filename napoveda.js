@@ -36,22 +36,28 @@ const Napoveda = (() => {
     ['Točny', 'Po každém kroku otočí robota o 90° doleva nebo doprava.', ['()']],
     ['Sud', 'Překážka, kterou jde strčit. Pásy ho vezou, ve sklepě zmizí.', ['.'], { keg: [[0, 0]] }],
     ['Pivní pistole robota', 'Jen v Závodě: po každém kroku vystřelí dopředu na 3 pole – i do spoluhráčů, nechtěně. Zásah = 1 poškození. Na mobilu ukáže 🎯, koho můžeš cestou zasáhnout.', ['....'], { robot: [[0, 0, 1, COLORS[0]]], spray: [0, 0, 3] }],
-    ['Výčep', 'Jen ve Směně: prázdný robot tu naloží sud. Roboti startují vedle výčepů a první sud už vezou.', ['.'], { bar: [[0, 0]] }],
-    ['Stůl s objednávkou', 'Jen ve Směně: zastávka s kroužkem čeká na sud. Číslo = kolik kol zbývá.', ['2'], { ring: [0, 0, '#ffc04d', '4'] }],
   ];
 
   const HTML = `
   <div class="rulesBox">
     <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">📖 Pravidla – Pivo na stůl!</h2><button id="rulesClose">Zavřít</button></div>
 
-    <div class="tag" style="display:block;white-space:normal;line-height:1.5;padding:10px 14px;margin:10px 0;font-size:15px">
-      <b>Kolo v kostce:</b> 🛒 obchod → 🃏 každý tajně složí 5 kroků z karet → 🤖 jízda po krocích: karty podle priority → pásy a točny → pára (2. a 4. krok) → pistole → 👀 odhalení programů. Kdo první projede všechny zastávky popořadě, vyhrává.
+    <div class="tag" style="display:block;white-space:normal;line-height:1.5;padding:10px 14px;margin:10px 0;font-size:15px;border-radius:12px;color:var(--txt)">
+      <b>⚡ Rychlý start</b> (podrobnosti níž)
+      <ul style="margin-top:4px">
+        <li><b>Cíl:</b> projeď zastávky 1 → 2 → … jako první. Stačí přes ně přejet.</li>
+        <li><b>Kolo:</b> 🛒 obchod → 🃏 každý na mobilu tajně složí 5 kroků z karet → 🤖 roboti jedou na tabletu.</li>
+        <li><b>Priorita:</b> v každém kroku jede dřív karta s vyšším číslem (vpravo nahoře na kartě).</li>
+        <li><b>Po každém kroku:</b> pásy povezou, točny otočí, pára z kotlů (po 2. a 4. kroku) a <b>každý robot sám vystřelí dopředu</b> (až 3 pole). Zásah = 1 🔧 poškození.</li>
+        <li><b>Pád</b> do sklepa nebo z plánu: +2 🔧 a 🎲 červená karta; příští kolo se robot vrátí k poslední zastávce.</li>
+        <li><b>Mobil:</b> náhled ukáže, kam pojedeš (bez ostatních robotů). Po kole napíše, co tě poškodilo a proč jsi skončil jinde.</li>
+      </ul>
     </div>
 
     <h3>Cíl</h3>
     <ul>
-      <li><b>Závod:</b> projeď všechny zastávky popořadě (1 → 2 → …) jako první. Stačí přes zastávku přejet. Když dva roboti projedou cíl ve stejném kroku, vyhraje ten s vyšší prioritou karty. S volbou ⏰ Zavíračka hra skončí po zvoleném počtu kol: vyhraje, kdo projel víc zastávek, při shodě kdo má po plánu kratší cestu k další (kolem zdí a sklepů; spadlý robot se měří z místa návratu). Úplná shoda = remíza. Doporučená délka: malý plán 6–8 kol, střední 10, velký 15. <i>(Zavíračku zatím připravujeme, v lobby ji nejde zapnout.)</i> Průběžné pořadí (na tabletu i při ukončení hry): víc projetých zastávek, při shodě kratší cesta k další.</li>
-      <li><b>Směna</b> <i>(připravujeme – v lobby ji zatím nejde zapnout)</i><b>:</b> spolupráce. Do zavíračky rozvezte sudy na stoly s objednávkou, každou dřív, než vyprší. 3 zmeškané objednávky = konec. Bouračka dvou robotů poškodí oba.</li>
+      <li><b>Závod:</b> projeď všechny zastávky popořadě (1 → 2 → …) jako první. Stačí přes zastávku přejet. Když dva roboti projedou cíl ve stejném kroku, vyhraje ten s vyšší prioritou karty. Průběžné pořadí (na tabletu i při ukončení hry): víc projetých zastávek, při shodě kratší cesta po plánu k další (kolem zdí a sklepů; spadlý robot se měří z místa návratu).</li>
+      <li><i>Režimy Směna (spolupráce) a ⏰ Zavíračka (hra na počet kol) zatím připravujeme – v lobby jsou zašedlé.</i></li>
     </ul>
 
     <h3>Kolo</h3>
@@ -65,7 +71,7 @@ const Napoveda = (() => {
     <ul>
       <li><b>Pozdní příchod:</b> kdo se připojí během závodu, počká v garáži a hraje od dalšího závodu.</li>
       <li><b>⏸ Pauza:</b> tlačítko vpravo dole na tabletu zastaví hru (odpočty, jízdu i odhalení), mobily se zakryjí. ▶ Pokračovat hru pustí dál s tím časem, který zbýval.</li>
-      <li><b>⏹ Ukončit hru:</b> ťukni dvakrát (podruhé do 4 s). Hra skončí s průběžným pořadím a trofejemi; rozehrané kolo (i to, které právě jede) se nepočítá. Po prvním ťuknutí se další kolo nerozjede, dokud se nerozhodneš.</li>
+      <li><b>⏹ Ukončit hru:</b> ťukni dvakrát (podruhé do 4 s). Hra skončí s průběžným pořadím a trofejemi; rozehrané kolo (i to, které právě jede) se nepočítá. Během těch 4 s po prvním ťuknutí se další kolo nerozjede; když podruhé neťukneš, hra jede dál.</li>
       <li><b>Výpadek:</b> mobil se po ztrátě spojení sám připojí znovu (do 2 minut). Tablet si každé 2 s ověřuje, že mobil žije – kdo 10 s neodpoví (zhasnutý telefon), je odpojený a nikoho nezdržuje. Robota převezme jen tentýž telefon; z jiného telefonu až po minutě odpojení. Když se obnoví stránka tabletu během programování, po Pokračovat zůstanou karty v ruce, rozložené kroky i odeslané programy; odpočet běží znovu. Během jízdy se kolo po Pokračovat přehraje se stejnými programy. Start závodu pak rozehranou hru zahodí až po druhém ťuknutí – pro pokračování je tlačítko Pokračovat.</li>
     </ul>
 
@@ -82,7 +88,7 @@ const Napoveda = (() => {
       <li>Od 5 poškození se zamykají kroky od posledního: karta v nich zůstává z minulého kola. Po pádu nebo rozpadu je další kolo bez zamčených kroků (restart). Od 7 poškození mobil radí odstávku.</li>
       <li><b>🎲 Červená karta – náhodný pohyb:</b> dostaneš ji za každý pád nebo rozpad (nejvíc 3). Je v ruce místo jedné normální karty, dokud ji nezahraješ. V kroku jede vždy jako poslední (priorita 0, ani Rychlé relé a Přednost ji neposunou) a udělá náhodně Vpřed 1, Vpřed 2, Couvni, Vlevo, Vpravo nebo Otočku. Karta položená do programu po kole zmizí (i když na ni kvůli pádu nedojde). Když se krok s ní zamkne, zůstane v něm pohyb, který padl. Má-li v kroku červenou kartu víc robotů, jejich pořadí se losuje. Odstávka zahodí všechny.</li>
       <li>10 poškození = rozpad (zásahy párou a pistolí, nebo pád, který by poškození dotáhl na 10). Robot začne znovu s poškozením 2. Sabotáž robota s 9 poškozeními vybrat nejde.</li>
-      <li><b>Odstávka:</b> robot celé kolo stojí vypnutý: nestřílí a pára ani pistole mu neublíží (strčit ho jde, i do sklepa – pak spadne jako každý jiný). Na konci kola se úplně opraví a zahodí červené karty. Energii nedává a pro tajný úkol „bez poškození“ se nepočítá.</li>
+      <li><b>Odstávka:</b> robot celé kolo stojí vypnutý (na tabletu šedý s 💤): nestřílí a pára ani pistole mu neublíží (strčit ho jde, i do sklepa – pak spadne jako každý jiný). Na konci kola se úplně opraví a zahodí červené karty. Energii nedává a pro tajný úkol „bez poškození“ se nepočítá.</li>
     </ul>
 
     <h3>Prvky plánu</h3>
@@ -90,16 +96,17 @@ const Napoveda = (() => {
 
     <h3>Energie a vylepšení</h3>
     <ul>
-      <li><b>Energie ⚡:</b> na startu 3, nejvýš 10. Přibývá ze zásuvek a za projetou zastávku (ve Směně za doručený sud).</li>
+      <li><b>Energie ⚡:</b> na startu 3, nejvýš 10. Přibývá ze zásuvek a za projetou zastávku.</li>
       <li><b>Trvalá vylepšení:</b> nejvýš 3. Čtvrté nahradí jedno z nich. Zůstávají i po pádu.</li>
       <li><b>Okamžitá vylepšení:</b> platí hned po nákupu nebo jen v tomto kole.</li>
       <li><b>Na mobilu:</b> hlavička ukazuje → další zastávku, 🔧 poškození a číslo kola (ťukni na ni a vysvětlí se). Tlačítko ⚡ · 🧰 ukáže energii, vylepšení, tajný úkol a pravidla. Karty změněné vylepšením svítí žlutě a náhled cesty s nimi počítá.</li>
       <li><b>Úkrok</b> a podobné volby se počítají od směru robota („vlevo od robota“); obchod u nich ukáže i šipku na plánu.</li>
     </ul>
-    <div class="ruleEvents">${Object.entries(UPGRADES).map(([id, u]) => `<div><b>${u.icon} ${esc(u.name)}</b> <span class="tag">${u.perm ? 'trvalé' : 'okamžité'}</span> <span class="tag">${u.cost} ⚡</span>${u.only ? ` <span class="tag">${u.only === 'race' ? 'Závod' : 'Směna'}</span>` : ''}<div class="tx">${esc(u.text)}${u.coopText ? ` Ve Směně: ${esc(u.coopText)}` : ''}</div></div>`).join('')}</div>
+    <div class="ruleEvents">${Object.entries(UPGRADES).filter(([, u]) => u.only !== 'coop').map(([id, u]) => `<div><b>${u.icon} ${esc(u.name)}</b> <span class="tag">${u.perm ? 'trvalé' : 'okamžité'}</span> <span class="tag">${u.cost} ⚡</span><div class="tx">${esc(u.text)}</div></div>`).join('')}</div>
+    <ul><li><b>Sabotáž, Přepětí, Výměna místa:</b> zasažený hráč se to hned dozví na mobilu (kdo a co). Výprodej zlevní vylepšení nejvýš na 1 ⚡.</li></ul>
     <h3>Zpestření (zapíná se v lobby)</h3>
     <ul>
-      <li><b>🎲 Události kola:</b> před obchodem padne karta, která platí jedno kolo. Je vidět na tabletu i na mobilu.</li>
+      <li><b>🎲 Události kola:</b> před obchodem padne karta, která platí jedno kolo. Na tabletu je v panelu vpravo (na začátku kola zabliká), na mobilu nahoře.</li>
       <li><b>🎙️ Komentátor:</b> tablet nahlas komentuje pády, zastávky, sabotáže a tajné úkoly (a ukazuje titulky).</li>
       <li><b>🏆 Trofeje:</b> na konci hry tituly podle statistik, třeba Kamikadze, Buldozer nebo Šnek.</li>
       <li><b>🤫 Tajné úkoly:</b> každý má na mobilu tajný úkol. Najdeš ho na mobilu pod kartami a v 🧰 Moje vylepšení. Splněný = +2 ⚡, mobil to hned oznámí a tablet ho prozradí; pak dostaneš nový (mobil ho oznámí). Nesplněný se po 5 kolech vymění.</li>
@@ -107,7 +114,7 @@ const Napoveda = (() => {
       <li><b>🔍 Odhalení programů:</b> po každém kole tablet na 7 s ukáže karty všech a čárkovaně cestu, kterou by robot jel sám. Komentátor vybere největší překvapení (pád, nebo cíl úplně jinde). Tlačítko Dál to zkrátí. Kdo skončí jinde než v náhledu, tomu mobil po kole napíše proč (kdo ho strčil nebo mu zastoupil cestu) – i bez odhalení.</li>
       <li><b>😂 Reakce z mobilu:</b> během jízdy a odhalení vyber robota a ťukni na emoji (🍺 😂 💀 😱 👏). Vyletí nad ním na tabletu, nejvýš jedno za ~1 s.</li>
     </ul>
-    <div class="ruleEvents">${Object.values(EVENTS).map((e) => `<div><b>${e.icon} ${esc(e.name)}</b>${e.only ? ` <span class="tag">${e.only === 'race' ? 'Závod' : 'Směna'}</span>` : ''}<div class="tx">${esc(e.text)}</div></div>`).join('')}</div>
+    <div class="ruleEvents">${Object.values(EVENTS).filter((e) => e.only !== 'coop').map((e) => `<div><b>${e.icon} ${esc(e.name)}</b><div class="tx">${esc(e.text)}</div></div>`).join('')}</div>
     <button id="rulesClose2" class="pri" style="width:100%;margin-top:16px">Zavřít</button>
   </div>`;
 

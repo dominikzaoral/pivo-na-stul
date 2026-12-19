@@ -71,7 +71,7 @@ function drawBoard(ctx, map, ox, oy, cs) {
     let n = 0, tx = x + DX[d], ty = y + DY[d];
     while (tx >= 0 && ty >= 0 && tx < map.w && ty < map.h && map.tiles[ty][tx] !== '#') { n++; tx += DX[d]; ty += DY[d]; }
     ctx.save(); ctx.translate(ox + (x + 0.5) * cs, oy + (y + 0.5) * cs);
-    ctx.strokeStyle = '#ff5a3c'; ctx.lineWidth = cs * 0.07; ctx.beginPath(); ctx.roundRect(-cs * 0.45, -cs * 0.45, cs * 0.9, cs * 0.9, cs * 0.12); ctx.stroke();
+    ctx.strokeStyle = '#ff5a3c'; ctx.lineWidth = Math.max(2, cs * 0.09); ctx.beginPath(); ctx.roundRect(-cs * 0.45, -cs * 0.45, cs * 0.9, cs * 0.9, cs * 0.12); ctx.stroke();
     ctx.rotate((d * Math.PI) / 2);
     // řada obláčků (ne souvislý pruh – ten se pletl s pásem)
     for (let i = 0; i < n * 2; i++) {

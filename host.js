@@ -8,7 +8,7 @@ const Host = (() => {
   let limit = 0;   // Zavíračka: po kolika kolech závod skončí (0 = bez limitu)
   const SOON = { coop: true, limit: true };   // zatím nehratelné: Směna a Zavíračka (v lobby zešedlé); povolit = false
   let peer = null, code = '', players = [], size = 'male', mapId = SIZES.male.maps[0], mode = 'race', level = 'normal', stops = 3, st = null, phase = 'lobby', round = 0;
-  let timerEnd = 0, anim = null, logLines = [], roundLog = [], lastReg = -1, bubbles = {}, eventShown = 0, idTries = 0, plans = null, reveal = null, reacts = [], lastId = 0, resumeStage = 'round', endAsk = 0, preRound = null, ownPaths = null;
+  let timerEnd = 0, anim = null, logLines = [], roundLog = [], lastReg = -1, bubbles = {}, eventShown = 0, idTries = 0, plans = null, reveal = null, reacts = [], lastId = 0, resumeStage = 'round', endAsk = 0, preRound = null, ownPaths = null, lastReveal = null, lastWhy = {};
   const SAVE = 'pivovar-save', CODE = 'pivovar-code';
   // zpestření zapnutá v lobby (pamatuje si tablet)
   let opts = (() => {
@@ -164,7 +164,11 @@ const Host = (() => {
     }
     if (p.racing && phase === 'program') sendDeal(p);
     if (p.racing && (phase === 'shop' || phase === 'count')) sendShop(p);
-    if (p.racing && (phase === 'exec' || phase === 'reveal')) send(p, execMsg(p));   // návrat během jízdy: karty i reakce
+    if (p.racing && (phase === 'exec' || phase === 'reveal')) {   // návrat během jízdy: karty, jízda, odhalení i „co se ti stalo“
+      sendDeal(p); send(p, execMsg(p));
+      if (phase === 'reveal' && lastReveal) send(p, lastReveal);
+      if (lastWhy[p.id]) send(p, { t: 'why', text: lastWhy[p.id] });
+    }
     if (phase === 'pause' && racers().every((x) => x.online)) resumeRound();   // obnovená hra: všichni zpět
     if (paused) send(p, { t: 'pause', on: true });
     refresh();
@@ -225,7 +229,7 @@ const Host = (() => {
 
   // ---------- kolo: obchod → odpočet → programování ----------
   function newRound() {
-    meSent = {};
+    meSent = {}; lastWhy = {}; lastReveal = null;
     save('round');   // obnova po pádu tabletu začne tímto kolem
     round++; timerEnd = 0; lastReg = -1;
     Events.clear(st);   // konec dočasných změn plánu z minulého kola
@@ -234,6 +238,7 @@ const Host = (() => {
     if (st.opts.events) {
       const e = EVENTS[Events.draw(st)];
       eventShown = performance.now();
+      $('eventInfo').classList.remove('fresh'); void $('eventInfo').offsetWidth; $('eventInfo').classList.add('fresh');   // nová událost: karta v panelu zabliká, plán zůstane volný
       Komentator.say(`Kolo ${round}. ${e.name}! ${e.text}`, 6);
     }
     Secrets.refresh(st, round);
@@ -281,12 +286,14 @@ const Host = (() => {
     if (m.t === 'buy') {
       const o = s.offer.find((q) => q.k === m.k); if (!o) return;
       try {
+        const tg = players.find((p) => p.id === m.arg), en0 = tg ? tg.energy || 0 : 0;
         const had = r.ups.slice(), msg = Upgrades.buy(st, r, o.id, m.arg, m.replace);
         if (!UPGRADES[o.id].perm) st.upUsed.push(o.id);                       // okamžité se po použití vrací do odhazovacího balíčku
         st.upUsed.push(...had.filter((id) => !r.ups.includes(id)));           // odhozené trvalé taky
         logLines = logLines.concat(msg).slice(-8); s.offer = s.offer.filter((q) => q !== o);
         const U = UPGRADES[o.id], vic = (U.pick === 'robot' || U.pick === 'near') && players.find((p) => p.id === m.arg);
-        if (vic) send(vic, { t: 'hit', me: true, text: `${U.icon} Robot ${r.name} na tebe použil: ${U.name}` });   // oběť ví, kdo to byl
+        const eff = { sabotaz: ' (+1 🔧)', prepeti: ` (−${en0 - (tg ? tg.energy || 0 : 0)} ⚡)`, vymena: ' – prohodili jste si místo' }[o.id] || '';
+        if (vic) send(vic, { t: 'note', text: `${U.icon} Robot ${r.name} na tebe použil ${U.name}${eff}` });   // oběť ví, kdo to byl a co jí to udělalo
         if (st.say.length) { Komentator.frame(st.say); st.say = []; }
       }
       catch (e) { send(r, { t: 'shopErr', msg: e.message }); return; }
@@ -426,28 +433,45 @@ const Host = (() => {
   }
 
   // mobil: proč robot skončil jinde než v náhledu (i bez odhalení programů)
-  function whyNotes() {
+  function whyNotes(frames) {
+    lastWhy = {};
     const nm = (id) => (players.find((p) => p.id === id) || {}).name || '?';
     const who = (list) => (list.length > 1 ? `roboti ${list.slice(0, -1).join(', ')} a ${list[list.length - 1]}` : `robot ${list[0]}`);
     for (const r of racers()) {
+      const lines = [], hurt = harm(frames || [], r.id);
+      if (hurt) lines.push(`🔧 Toto kolo: ${hurt}.`);
       const path = ownPaths && ownPaths[r.id], end = path && path[path.length - 1];
-      if (!end || end.unknown) continue;
-      const off = !!r.dead !== !!end.dead || (!r.dead && (end.x !== r.x || end.y !== r.y));
-      if (!off) continue;
+      const off = end && !end.unknown && (!!r.dead !== !!end.dead || (!r.dead && (end.x !== r.x || end.y !== r.y)));
+      if (!off) { if (lines.length) { lastWhy[r.id] = lines.join('\n'); send(r, { t: 'why', text: lastWhy[r.id] }); } continue; }
       const w = (st.why && st.why[r.id]) || [], ids = (k) => [...new Set(w.filter((s) => s.startsWith(k + ':')).map((s) => nm(s.slice(k.length + 1))))];
       const pushed = ids('push'), blocked = ids('block'), parts = [];
       if (pushed.length) parts.push(`${pushed.length > 1 ? 'strčili' : 'strčil'} tě ${who(pushed)}`);
       if (blocked.length) parts.push(`cestu ti ${blocked.length > 1 ? 'zastoupili' : 'zastoupil'} ${who(blocked)}`);
       if (w.includes('wreck:')) parts.push('po zásazích ses rozpadl');
       const text = parts.length ? parts.join(', ') : 'do cesty ti vjeli ostatní roboti';
-      send(r, { t: 'why', text: `🤔 Jinde než v náhledu: ${text}.` });
+      lines.unshift(`🤔 Jinde než v náhledu: ${text}.`);
+      lastWhy[r.id] = lines.join('\n'); send(r, { t: 'why', text: lastWhy[r.id] });
     }
     ownPaths = null;
   }
+  // co robota v kole poškodilo: pistole (kdo), pára, pád
+  function harm(frames, id) {
+    const gun = {}, nm = (pid) => (players.find((p) => p.id === pid) || {}).name || '?';
+    let steam = 0, falls = 0;
+    for (const f of frames) {
+      for (const b of f.beams || []) if (b.to === id && b.hurt) { if (b.gun) gun[nm(b.from)] = (gun[nm(b.from)] || 0) + b.hurt; else if (b.steam) steam += b.hurt; }
+      for (const e of f.ev || []) if (e.t === 'fall' && e.to === id) falls++;
+    }
+    const out = Object.entries(gun).map(([n, k]) => `pistole robota ${n} −${k}`);
+    if (steam) out.push(`pára −${steam}`);
+    if (falls) out.push(`pád −2${falls > 1 ? ` (${falls}×)` : ''}`);
+    return out.join(', ');
+  }
 
   function afterRound() {
+    const frames = anim && anim.frames;
     anim = null; logLines = logLines.concat(roundLog).slice(-8); roundLog = [];
-    whyNotes();
+    whyNotes(frames);
     const last = st.winner || (st.mode !== 'coop' && st.limit && round >= st.limit);   // vítěz se vyhlásí hned, bez odhalení
     if (plans && !last) startReveal(); else { plans = null; finishRound(); }
   }
@@ -498,7 +522,8 @@ const Host = (() => {
     phase = 'reveal';
     if (top) Komentator.say(text, 5);
     const list = plans.map((p) => { const r = racers().find((x) => x.id === p.id); return { name: r.name, color: r.color, cards: p.cards, top: top && top.id === p.id }; });
-    racers().forEach((r) => send(r, { t: 'reveal', list, text }));
+    lastReveal = { t: 'reveal', list, text };
+    racers().forEach((r) => send(r, lastReveal));
     refresh();
   }
   function endReveal() { reveal = null; plans = null; finishRound(); }
@@ -747,23 +772,11 @@ const Host = (() => {
       const alpha = r.dead ? 1 - k : 1, scale = r.dead ? 1 - k * 0.6 : 1;
       const sh = shaken.has(r.id) ? Math.sin(now / 22) * cs * 0.07 : 0;   // zasažený robot se otřese
       const rx = ox + (lerp(p.x, r.x) + 0.5) * cs + sh, ry = oy + (lerp(p.y, r.y) + 0.5) * cs;
-      drawRobot(ctx, rx, ry, lerp(d0, d1), cs * scale, pl.color, pl.name[0].toUpperCase(), alpha, pl.look);
+      const off = pl.down && pl.submitted && !r.dead;   // odstávka: robot zešedne a spí
+      drawRobot(ctx, rx, ry, lerp(d0, d1), cs * scale, off ? '#8a8a8a' : pl.color, pl.name[0].toUpperCase(), off ? alpha * 0.6 : alpha, pl.look);
+      if (off) { ctx.font = `${cs * 0.45}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('💤', rx + cs * 0.32, ry - cs * 0.38); }
       if (r.loaded && !r.dead) drawKeg(ctx, rx + cs * 0.3, ry - cs * 0.3, cs * 0.45);
       pos[r.id] = [rx, ry]; lastPos[r.id] = pos[r.id];
-    }
-    // karta události přes plán na začátku kola
-    const ea = now - eventShown, e = EVENTS[st.map.event];
-    if (e && ea < 2600) {   // krátce – pak je událost jen v panelu a plán je celý vidět
-      const bw = Math.min(w * 0.9, cs * 11), pad = cs * 0.5;
-      ctx.font = `${cs * 0.42}px system-ui`; const lines = wrapText(ctx, e.text, bw - pad * 2), lh = cs * 0.55;   // popis se zalomí do šířky karty
-      const a = Math.min(1, ea / 250, (2600 - ea) / 400), bh = cs * 1.7 + lines.length * lh, bx = (w - bw) / 2, by = Math.max(cs * 0.3, oy + cs * 0.3);   // nahoře, ať nezakrývá střed plánu
-      ctx.globalAlpha = a; ctx.fillStyle = '#f3e6c4f5'; ctx.strokeStyle = '#5a3820'; ctx.lineWidth = cs * 0.08;
-      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, cs * 0.3); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#7a3b1a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${cs * 0.7}px 'Alfa Slab One', Georgia, serif`;
-      ctx.fillText(`${e.icon} ${e.name}`, w / 2, by + cs * 0.85, bw - pad * 2);
-      ctx.fillStyle = '#3a2414'; ctx.font = `${cs * 0.42}px system-ui`;
-      lines.forEach((l, i) => ctx.fillText(l, w / 2, by + cs * 1.55 + (i + 0.5) * lh));
-      ctx.globalAlpha = 1;
     }
     if (beams) for (const b of beams) if (b.to && b.hurt && bt > SHOT_FLY) drawSplash(ctx, b, ox, oy, cs, bt);
     if (reveal) drawRevealBanner(ctx, w, h, cs, oy, now);

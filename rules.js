@@ -547,7 +547,7 @@ const EVENTS = {
   pretlak:  { name: 'Přetlak v kotlích', icon: '♨️', text: 'Pára z trysek vyrazí po každém kroku, ne jen po 2. a 4.' },
   tocny:    { name: 'Rozjeté točny', icon: '🌀', text: 'Točny otáčejí o 180°.' },
   nalada:   { name: 'Dobrá nálada', icon: '😄', text: 'Všichni dostanou o 1 kartu víc.' },
-  vyprodej: { name: 'Výprodej', icon: '🏷️', text: 'Vylepšení jsou o 1 energii levnější.' },
+  vyprodej: { name: 'Výprodej', icon: '🏷️', text: 'Vylepšení jsou o 1 energii levnější (nejméně za 1 ⚡).' },
   inspekce: { name: 'Inspekce', icon: '🕵️', only: 'race', text: 'Hned na začátku kola: kdo má nejvíc energie, odevzdá 2. Při shodě odevzdají všichni nejbohatší, když mají všichni stejně, nikdo.' },
   ucpane:   { name: 'Ucpané pistole', icon: '🚱', only: 'race', text: 'Roboti dnes nestřílejí.' },
   stamgast: { name: 'Štamgasti počkají', icon: '🧔', only: 'coop', text: 'Všechny objednávky mají o 1 kolo víc.' },
