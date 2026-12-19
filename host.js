@@ -8,7 +8,7 @@ const Host = (() => {
   let limit = 0;   // Zavíračka: po kolika kolech závod skončí (0 = bez limitu)
   const SOON = { coop: true, limit: true };   // zatím nehratelné: Směna a Zavíračka (v lobby zešedlé); povolit = false
   let peer = null, code = '', players = [], size = 'male', mapId = SIZES.male.maps[0], mode = 'race', level = 'normal', stops = 3, st = null, phase = 'lobby', round = 0;
-  let timerEnd = 0, anim = null, logLines = [], roundLog = [], lastReg = -1, bubbles = {}, eventShown = 0, idTries = 0, plans = null, reveal = null, reacts = [], lastId = 0, resumeStage = 'round', endAsk = 0, preRound = null, ownPaths = null, lastReveal = null, lastWhy = {};
+  let timerEnd = 0, anim = null, logLines = [], roundLog = [], lastReg = -1, bubbles = {}, eventShown = 0, idTries = 0, plans = null, reveal = null, reacts = [], lastId = 0, resumeStage = 'round', endAsk = 0, startAsk = 0, preRound = null, ownPaths = null, lastReveal = null, lastWhy = {};
   const SAVE = 'pivovar-save', CODE = 'pivovar-code';
   // zpestření zapnutá v lobby (pamatuje si tablet)
   let opts = (() => {
@@ -24,7 +24,6 @@ const Host = (() => {
     $('sizes').querySelectorAll('button').forEach((b) => (b.onclick = () => { size = b.dataset.z; mapId = SIZES[size].maps[0]; markMap(); }));
     markMap();
     // rozehraná hra po obnovení tabletu: Start ji zahodí jen po druhém ťuknutí
-    let startAsk = 0;
     $('btnStart').onclick = () => {
       if (sessionStorage.getItem(SAVE) && Date.now() - startAsk > 4000) {
         startAsk = Date.now(); $('btnStart').textContent = 'Zahodit rozehranou hru? Ťukni znovu';
@@ -72,7 +71,7 @@ const Host = (() => {
         + `<button id="btnLimit" class="${limit ? 'sel' : ''}" ${SOON.limit ? 'disabled title="Připravujeme"' : 'title="Zavíračka: po tolika kolech vyhraje, kdo je nejdál"'}>⏰ Zavíračka${SOON.limit ? ' <small>– připravujeme</small>' : `: ${limit ? limit + ' kol' : 'ne'}`}</button>`;
     $('levels').querySelectorAll('button[data-n],button[data-l]').forEach((b) => (b.onclick = () => { if (coop) level = b.dataset.l; else stops = +b.dataset.n; markMap(); }));
     if ($('btnLimit') && !SOON.limit) $('btnLimit').onclick = () => { const L = [0, 6, 8, 10, 15, 20]; limit = L[(L.indexOf(limit) + 1) % L.length]; markMap(); };
-    $('btnStart').textContent = coop ? 'Začít směnu' : 'Start závodu';
+    startBtn();
     $('btnRules').onclick = Napoveda.open;
     $('extras').innerHTML = Object.entries(EXTRAS).map(([k, x]) => `<button data-o="${k}" class="${opts[k] ? 'sel' : ''}" title="${esc(x.text)}">${opts[k] ? '✓' : '✗'} ${x.icon} ${esc(x.name)}</button>`).join('');
     $('extras').querySelectorAll('button').forEach((b) => (b.onclick = () => { opts[b.dataset.o] = !opts[b.dataset.o]; localStorage.setItem('pivovar-opts', JSON.stringify(opts)); markMap(); }));
@@ -106,7 +105,7 @@ const Host = (() => {
       if (!m || typeof m !== 'object') return;
       if (m.t === 'hello') {   // jen první hello na spojení; jméno musí být text
         if (players.some((x) => x.conn === conn)) return;
-        return hello(conn, (typeof m.name === 'string' && m.name.trim() ? m.name.trim() : 'Robot').slice(0, 12), m.look, typeof m.dev === 'string' ? m.dev.slice(0, 40) : '');
+        return hello(conn, (typeof m.name === 'string' && m.name.trim() ? m.name.trim() : 'Robot').slice(0, 12), m.look, typeof m.dev === 'string' ? m.dev.slice(0, 40) : '', m.color);
       }
       const p = players.find((x) => x.conn === conn);
       if (p) { p.seen = Date.now(); if (m.t !== 'pong') onMsg(p, m); }
@@ -136,7 +135,9 @@ const Host = (() => {
     return o && !players.some((q) => q.color === o.color) ? o.color : null;
   }
 
-  function hello(conn, name, look, dev) {
+  // barva, kterou si mobil pamatuje z minula (jen když ji nikdo jiný nemá)
+  const wantColor = (p, c) => (COLORS.includes(c) && !players.some((q) => q !== p && q.color === c) ? c : null);
+  function hello(conn, name, look, dev, want) {
     let p = players.find((x) => x.name.toLowerCase() === name.toLowerCase());
     if (p && p.conn !== conn) {
       // tentýž telefon (stejné zařízení, u starého uložení stejný vzhled) robota převezme hned;
@@ -157,7 +158,8 @@ const Host = (() => {
       players.push(p);
     }
     p.conn = conn; p.online = true; p.look = cleanLook(look); p.seen = Date.now(); if (dev) p.dev = dev;
-    if (!p.color) p.color = savedColor(p.name) || freeColor();
+    if (!p.color) p.color = savedColor(p.name) || wantColor(p, want) || freeColor();
+    p.garSig = '';   // garáž (barvy, připravenost) mobilu pošle refresh znovu
     send(p, { t: 'hello', name: p.name, color: p.color, racing: p.racing, running: !!st && !p.racing, phase });
     if (p.racing && phase === 'program' && !p.submitted && timerEnd && timerEnd - Date.now() < 20000) {   // návrat po výpadku: aspoň 20 s na program
       timerEnd = Date.now() + 20000; racers().filter((x) => x !== p).forEach((x) => send(x, { t: 'timer', ms: 20000 }));
@@ -198,14 +200,38 @@ const Host = (() => {
     const all = players.concat(wait);
     $('hostRoster').classList.toggle('many', all.length >= 4);   // od 4 hráčů dva sloupce – lobby se vejde na 1024×768
     $('hostRoster').innerHTML = all.length
-      ? all.map((p) => `<li class="${p.online ? '' : 'off'}"><span class="who"><canvas data-r="${p.id}" width="88" height="88"></canvas>${esc(p.name)}</span><span class="tag">${p.online ? 'připojeno' : p.wait ? 'čeká se' : 'bez spojení'}</span></li>`).join('')
+      ? all.map((p) => `<li class="${p.online ? '' : 'off'}"><span class="who"><canvas data-r="${p.id}" width="88" height="88"></canvas>${esc(p.name)}</span><span class="tag ${p.online && !p.ready ? 'wait' : ''}">${p.online ? (p.ready ? '✓ připraven' : '⏳ vybírá') : p.wait ? 'čeká se' : 'bez spojení'}</span></li>`).join('')
       : '<li class="off">Zatím nikdo…</li>';
     $('hostRoster').querySelectorAll('canvas').forEach((c) => {
       const p = all.find((x) => x.id === c.dataset.r);
       drawRobot(c.getContext('2d'), 44, 50, 0, 64, p.color, '', 1, p.look, true);
     });
-    $('btnStart').disabled = on.length < 1;
+    startBtn(); garageAll();
     renderSide();
+  }
+  // Start jde ťuknout, až jsou všichni připojení v garáži připravení
+  function startBtn() {
+    const on = players.filter((p) => p.online), wait = on.filter((p) => !p.ready), b = $('btnStart');
+    b.disabled = !on.length || wait.length > 0;
+    if (Date.now() - startAsk < 3800) return;   // běží dotaz na zahození rozehrané hry
+    b.textContent = on.length && wait.length ? `Čekáme, až bude připraven: ${wait.map((p) => p.name).join(', ')}` : mode === 'coop' ? 'Začít směnu' : 'Start závodu';
+  }
+  // garáž mobilům mimo závod: vlastní barva, připravenost a barvy zamčené ostatními (připravení a hrající) – posílá se jen změna
+  function garageAll() {
+    for (const p of players) {
+      if (!p.online || p.racing) continue;
+      const taken = players.filter((q) => q !== p && (q.racing || (q.ready && q.online))).map((q) => ({ color: q.color, name: q.name }));
+      const m = { t: 'garage', color: p.color, ready: !!p.ready, running: !!st, taken }, sig = JSON.stringify(m);
+      if (p.garSig !== sig) { p.garSig = sig; send(p, m); }
+    }
+  }
+  // výběr barvy a Připraven z garáže; barvu zamčenou jiným robotem vzít nejde
+  function garageMsg(p, m) {
+    if (p.racing) return;
+    const locked = (c) => players.some((q) => q !== p && q.color === c && (q.racing || (q.ready && q.online)));
+    if (m.t === 'color' && COLORS.includes(m.color) && !p.ready && !locked(m.color)) p.color = m.color;
+    if (m.t === 'ready') p.ready = !!m.on && !st && !locked(p.color);
+    p.garSig = ''; refresh();
   }
 
   // ---------- závod ----------
@@ -340,6 +366,7 @@ const Host = (() => {
 
   function onMsg(r, m) {
     if (m.t === 'look') { r.look = cleanLook(m.look); refresh(); return; }
+    if (m.t === 'color' || m.t === 'ready') return garageMsg(r, m);
     if (paused && m.t !== 'look' && m.t !== 'react') return;   // v pauze se nehraje
     if (m.t === 'buy' || m.t === 'pass') return shopMsg(r, m);
     if (m.t === 'react') {   // emoji z mobilu nad robota
@@ -660,7 +687,7 @@ const Host = (() => {
     if (paused) players.forEach((p) => send(p, { t: 'pause', on: false }));
     paused = 0; phase = 'lobby'; st = null; anim = null; reveal = null; plans = null; reacts = []; timerEnd = 0; sessionStorage.removeItem(SAVE); showResume();
     dropOffline();
-    players.forEach((p) => { p.racing = false; send(p, { t: 'lobby' }); });
+    players.forEach((p) => { p.racing = false; p.ready = false; send(p, { t: 'lobby' }); });   // do další hry se potvrzuje znovu
     show('hostGame', false); show('hostLobby'); refresh();
   }
 

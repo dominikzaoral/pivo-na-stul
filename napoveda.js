@@ -45,6 +45,7 @@ const Napoveda = (() => {
     <div class="tag" style="display:block;white-space:normal;line-height:1.5;padding:10px 14px;margin:10px 0;font-size:15px;border-radius:12px;color:var(--txt)">
       <b>⚡ Rychlý start</b> (podrobnosti níž)
       <ul style="margin-top:4px">
+        <li><b>Garáž:</b> na mobilu si vyber barvu a vzhled robota a ťukni na <b>Připraven</b> – barva se tím zamkne ostatním (🔒). Tablet spustí hru, až budou všichni připraveni.</li>
         <li><b>Cíl:</b> projeď zastávky 1 → 2 → … jako první. Stačí přes ně přejet.</li>
         <li><b>Kolo:</b> 🛒 obchod → 🃏 každý na mobilu tajně složí 5 kroků z karet → 🤖 roboti jedou na tabletu.</li>
         <li><b>Priorita:</b> v každém kroku jede dřív karta s vyšším číslem (vpravo nahoře na kartě).</li>
