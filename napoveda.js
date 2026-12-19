@@ -93,7 +93,7 @@ const Napoveda = (() => {
       <li><b>Energie ⚡:</b> na startu 3, nejvýš 10. Přibývá ze zásuvek a za projetou zastávku (ve Směně za doručený sud).</li>
       <li><b>Trvalá vylepšení:</b> nejvýš 3. Čtvrté nahradí jedno z nich. Zůstávají i po pádu.</li>
       <li><b>Okamžitá vylepšení:</b> platí hned po nákupu nebo jen v tomto kole.</li>
-      <li><b>Na mobilu:</b> tlačítko 🧰 ukáže, co máš. Karty změněné vylepšením svítí žlutě a náhled cesty s nimi počítá.</li>
+      <li><b>Na mobilu:</b> hlavička ukazuje → další zastávku, 🔧 poškození a číslo kola (ťukni na ni a vysvětlí se). Tlačítko ⚡ · 🧰 ukáže energii, vylepšení, tajný úkol a pravidla. Karty změněné vylepšením svítí žlutě a náhled cesty s nimi počítá.</li>
       <li><b>Úkrok</b> a podobné volby se počítají od směru robota („vlevo od robota“); obchod u nich ukáže i šipku na plánu.</li>
     </ul>
     <div class="ruleEvents">${Object.entries(UPGRADES).map(([id, u]) => `<div><b>${u.icon} ${esc(u.name)}</b> <span class="tag">${u.perm ? 'trvalé' : 'okamžité'}</span> <span class="tag">${u.cost} ⚡</span>${u.only ? ` <span class="tag">${u.only === 'race' ? 'Závod' : 'Směna'}</span>` : ''}<div class="tx">${esc(u.text)}${u.coopText ? ` Ve Směně: ${esc(u.coopText)}` : ''}</div></div>`).join('')}</div>
@@ -102,9 +102,9 @@ const Napoveda = (() => {
       <li><b>🎲 Události kola:</b> před obchodem padne karta, která platí jedno kolo. Je vidět na tabletu i na mobilu.</li>
       <li><b>🎙️ Komentátor:</b> tablet nahlas komentuje pády, zastávky, sabotáže a tajné úkoly (a ukazuje titulky).</li>
       <li><b>🏆 Trofeje:</b> na konci hry tituly podle statistik, třeba Kamikadze, Buldozer nebo Šnek.</li>
-      <li><b>🤫 Tajné úkoly:</b> každý má na mobilu tajný úkol. Splněný = +2 ⚡, mobil to hned oznámí a tablet ho prozradí; pak dostaneš nový. Nesplněný se po 5 kolech vymění.</li>
+      <li><b>🤫 Tajné úkoly:</b> každý má na mobilu tajný úkol. Najdeš ho na mobilu pod kartami a v 🧰 Moje vylepšení. Splněný = +2 ⚡, mobil to hned oznámí a tablet ho prozradí; pak dostaneš nový (mobil ho oznámí). Nesplněný se po 5 kolech vymění.</li>
       <li><b>👻 Skřítek po pádu:</b> kdo spadl, smí v dalším kole ťuknout na mini mapu na volné pole a potvrdit tlačítkem „Rozlít pivo sem“ (hned pod mapou). Louže platí to kolo.</li>
-      <li><b>🔍 Odhalení programů:</b> po každém kole tablet na 7 s ukáže karty všech a čárkovaně cestu, kterou by robot jel sám. Komentátor vybere největší překvapení (pád, nebo cíl úplně jinde). Tlačítko Dál to zkrátí. Bez odhalení mobil hlásí jen pády a zásahy – proč robot skončil jinde, se nedozvíš.</li>
+      <li><b>🔍 Odhalení programů:</b> po každém kole tablet na 7 s ukáže karty všech a čárkovaně cestu, kterou by robot jel sám. Komentátor vybere největší překvapení (pád, nebo cíl úplně jinde). Tlačítko Dál to zkrátí. Kdo skončí jinde než v náhledu, tomu mobil po kole napíše proč (kdo ho strčil nebo mu zastoupil cestu) – i bez odhalení.</li>
       <li><b>😂 Reakce z mobilu:</b> během jízdy a odhalení vyber robota a ťukni na emoji (🍺 😂 💀 😱 👏). Vyletí nad ním na tabletu, nejvýš jedno za ~1 s.</li>
     </ul>
     <div class="ruleEvents">${Object.values(EVENTS).map((e) => `<div><b>${e.icon} ${esc(e.name)}</b>${e.only ? ` <span class="tag">${e.only === 'race' ? 'Závod' : 'Směna'}</span>` : ''}<div class="tx">${esc(e.text)}</div></div>`).join('')}</div>

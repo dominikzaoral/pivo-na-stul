@@ -7,7 +7,7 @@ const Client = (() => {
   let people = [], reactOn = false, reactTo = null, reactAt = 0, revealMsg = null;   // reakce a odhalení programů
   let shop = null, shopEnd = 0, sel = null, shopErr = '';   // obchod s vylepšeními
   let mine = null;   // moje energie a vylepšení {energy, ups, tmp, mode, secret}
-  let ghostSel = null, ghostSent = false;   // skřítek po pádu: vybrané pole pro louži
+  let ghostSel = null, ghostSent = false, whyMsg = '', lastSecret = '';   // skřítek po pádu: vybrané pole pro louži
   // pohled mini mapy: z = přiblížení (1 = celý plán), cx/cy = střed v políčkách; drží se přes kola
   let view = { z: 1, cx: 0, cy: 0, mapId: null };
   let lost = 0, autoNote = 0, lastTry = 0, taken = false, lastHost = 0, pausedNow = false;   // kdy se ztratilo spojení (zkouší se znovu 2 minuty); kolik karet doplnil tablet
@@ -84,6 +84,12 @@ const Client = (() => {
     $('upsRules').onclick = () => { $('upsSheet').classList.add('hidden'); Napoveda.open(); };
   }
   $('cUps').onclick = showUps;
+  // legenda hlavičky (ťuknutím na štítek)
+  $('cInfo').onclick = () => {
+    if (!deal) return;
+    toast(deal.mode === 'coop' ? '🍺 = vezeš sud · obsloužené stoly / cíl · 🔧 = poškození (10 = rozpad)'
+      : `→ = další zastávka (🏁 = cíl) · 🔧 = poškození (10 = rozpad) · ${deal.limit ? '⏰ = kolo / poslední kolo' : 'kolo = číslo kola'}`);
+  };
   // řádek s událostí kola a tajným úkolem
   // short = při programování jen jeden řádek (ťuknutím se rozbalí), ať karty a Odeslat zůstanou na obrazovce
   const eventHtml = (id, short) => { const e = EVENTS[id]; return e ? `<div class="evt${short ? ' short' : ''}" ${short ? 'onclick="this.classList.toggle(\'short\')"' : ''}><b>${e.icon} ${esc(e.name)}</b> – ${esc(e.text)}</div>` : ''; };
@@ -134,7 +140,8 @@ const Client = (() => {
     if (m.t === 'hit') { toast(m.text); navigator.vibrate && navigator.vibrate(m.me ? [40, 40, 40] : 30); return; }   // zásah při jízdě
     if (m.t === 'pause') { pausedNow = !!m.on; $('cPause').classList.toggle('hidden', !pausedNow); if (pausedNow) $('upsSheet').classList.add('hidden'); }
     if (m.t === 'auto') { autoNote = m.n || 0; navigator.vibrate && navigator.vibrate(300); }
-    if (m.t === 'exec') { execProg = m.prog; reg = -1; timerEnd = 0; people = m.people || []; reactOn = !!m.reactions; revealMsg = null; renderExec(); }
+    if (m.t === 'exec') { execProg = m.prog; reg = -1; timerEnd = 0; people = m.people || []; reactOn = !!m.reactions; revealMsg = null; whyMsg = ''; renderExec(); }
+    if (m.t === 'why') { whyMsg = m.text; renderExec(); navigator.vibrate && navigator.vibrate(30); }
     if (m.t === 'reveal') { revealMsg = m; renderExec(); }
     if (m.t === 'reg') { reg = m.n; renderExec(); }
     if (m.t === 'me' && deal) { Object.assign(deal.me, { next: m.next, dmg: m.dmg, loaded: m.loaded }); if (mine) mine.energy = m.en; top(head()); }   // hlavička jede s robotem
@@ -199,6 +206,8 @@ const Client = (() => {
     }
     top(head());
     renderProgram();
+    if (m.secret && !m.secret.done && m.secret.text !== lastSecret) toast(`🤫 Nový tajný úkol: ${m.secret.text} (+${Secrets.REWARD} ⚡)`);   // jinak se snadno přehlédne pod ohybem
+    if (m.secret) lastSecret = m.secret.text;
     requestAnimationFrame(() => { if ($('mini')) drawMini(); });   // po rozvržení stránky ještě jednou (jinak mapa na chvíli přeteče)
     navigator.vibrate && navigator.vibrate(60);
   }
@@ -208,7 +217,7 @@ const Client = (() => {
     const m = deal;
     return m.mode === 'coop'
       ? `${m.me.loaded ? '🍺' : '○'} ${m.shift.delivered}/${m.shift.target} · 🔧${m.me.dmg}`
-      : `→${m.me.next > map.last ? '🏁' : m.me.next} 🔧${m.me.dmg} ${m.limit ? `⏰${m.round}/${m.limit}` : `k${m.round}`}`;
+      : `→${m.me.next > map.last ? '🏁' : m.me.next} 🔧${m.me.dmg} ${m.limit ? `⏰${m.round}/${m.limit}` : `kolo ${m.round}`}`;
   }
 
   function renderProgram() {
@@ -228,6 +237,7 @@ const Client = (() => {
       ${deal.hand.some((c) => c.k === 'X') ? `<div class="evt">🎲 <b>Červené karty: ${deal.hand.filter((c) => c.k === 'X').length}</b> (za pád). Náhodný pohyb jede v kroku jako poslední (priorita 0), náhled za ním cestu nezná. Karta položená do programu zmizí, odstávka zahodí všechny.</div>` : ''}
       ${!deal.me.reboot && deal.me.dmg >= 7 ? `<div class="evt">🔧 <b>Poškození ${deal.me.dmg}/10.</b> Odstávka tě celou opraví${deal.hand.some((c) => c.k === 'X') ? ' a zahodí červené karty' : ''} – jinak hrozí rozpad a zamčené kroky.</div>` : ''}
       ${secretHtml(deal.secret)}
+      ${deal.hand.some((c) => { const v = cardView(c); return v.mod || v.p !== c.p && c.k !== 'X'; }) ? '<div class="hint">Žlutě = karta změněná tvým vylepšením (Turbo, Hydraulika, Rychlé relé, Přednost).</div>' : ''}
       <div class="hint">Náhled cesty počítá s pásy, točnami a tvými vylepšeními. Ostatní roboti a sudy se pohnou jinak – jen je označí ! (stojí ti v cestě). ✋ = krok do zdi, 🎯 = můžeš zasáhnout. Pára (${deal.event === 'pretlak' ? 'Přetlak: pára vyrazí po každém kroku' : 'pára vyrazí po 2. a 4. kroku'}).</div>
       <div class="hint">Odstávka: robot celé kolo stojí a opraví se úplně (energii nedává). Karty v 🔒 zamčených krocích zůstávají z minula.</div>`}
       ${sent ? secretHtml(deal.secret) : ''}`;
@@ -405,7 +415,7 @@ const Client = (() => {
       : `<div class="sub" style="font-size:22px">${prog.length ? 'Roboti jedou – sleduj tablet!' : 'Odstávka – robot stojí a opravuje se.'}</div>
         ${autoNote ? `<div class="evt">⏱ Čas vypršel: ${autoNote === 1 ? '1 krok doplněn' : autoNote < 5 ? `${autoNote} kroky doplněny` : `${autoNote} kroků doplněno`} náhodnou kartou.</div>` : ''}
         <div class="slots" style="width:100%">${prog.map((c, i) => cardHtml(c, i === reg ? 'now' : '')).join('')}</div>`;
-    $('cBody').innerHTML = `<div class="screen center" style="position:static;flex:1">${main}${reactHtml()}</div>`;
+    $('cBody').innerHTML = `<div class="screen center" style="position:static;flex:1">${whyMsg ? `<div class="evt">${esc(whyMsg)}</div>` : ''}${main}${reactHtml()}</div>`;
     bindReacts();
   }
 

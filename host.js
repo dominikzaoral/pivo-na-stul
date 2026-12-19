@@ -8,7 +8,7 @@ const Host = (() => {
   let limit = 0;   // Zavíračka: po kolika kolech závod skončí (0 = bez limitu)
   const SOON = { coop: true, limit: true };   // zatím nehratelné: Směna a Zavíračka (v lobby zešedlé); povolit = false
   let peer = null, code = '', players = [], size = 'male', mapId = SIZES.male.maps[0], mode = 'race', level = 'normal', stops = 3, st = null, phase = 'lobby', round = 0;
-  let timerEnd = 0, anim = null, logLines = [], roundLog = [], lastReg = -1, bubbles = {}, eventShown = 0, idTries = 0, plans = null, reveal = null, reacts = [], lastId = 0, resumeStage = 'round', endAsk = 0, preRound = null;
+  let timerEnd = 0, anim = null, logLines = [], roundLog = [], lastReg = -1, bubbles = {}, eventShown = 0, idTries = 0, plans = null, reveal = null, reacts = [], lastId = 0, resumeStage = 'round', endAsk = 0, preRound = null, ownPaths = null;
   const SAVE = 'pivovar-save', CODE = 'pivovar-code';
   // zpestření zapnutá v lobby (pamatuje si tablet)
   let opts = (() => {
@@ -409,10 +409,8 @@ const Host = (() => {
     save('exec');   // obnovení tabletu během jízdy přehraje kolo se stejnými programy
     phase = 'exec';
     // plán podle programu (jako náhled na mobilu, bez ostatních robotů) – pro odhalení po kole
-    plans = st.opts.reveal ? racers().map((r) => ({
-      id: r.id, x: r.x, y: r.y, cards: r.down ? [] : r.prog.map((c) => (c ? c.k : null)),
-      path: r.down || r.dead ? [] : Rules.preview(st.map, { ...r, mode: st.mode, tmp: { ...r.tmp }, ups: (r.ups || []).slice() }, r.prog),
-    })) : null;
+    ownPaths = Object.fromEntries(racers().map((r) => [r.id, r.down || r.dead ? [] : Rules.preview(st.map, { ...r, mode: st.mode, tmp: { ...r.tmp }, ups: (r.ups || []).slice() }, r.prog)]));
+    plans = st.opts.reveal ? racers().map((r) => ({ id: r.id, x: r.x, y: r.y, cards: r.down ? [] : r.prog.map((c) => (c ? c.k : null)), path: ownPaths[r.id] })) : null;
     racers().forEach((r) => send(r, execMsg(r)));
     // stav před kolem: Ukončit hru během jízdy počítá jen dohraná kola (kolo je spočítané předem, animace ho jen přehrává)
     preRound = { winner: st.winner, stats: JSON.parse(JSON.stringify(st.stats || {})), bots: racers().map((r) => ({ r, next: r.next, x: r.x, y: r.y, dir: r.dir, dead: r.dead, rx: r.rx, ry: r.ry })) };
@@ -427,8 +425,29 @@ const Host = (() => {
     return { t: 'exec', prog: r.down ? [] : r.prog.map((c) => (c ? c.id : null)), people, reactions: !!st.opts.reactions };
   }
 
+  // mobil: proč robot skončil jinde než v náhledu (i bez odhalení programů)
+  function whyNotes() {
+    const nm = (id) => (players.find((p) => p.id === id) || {}).name || '?';
+    const who = (list) => (list.length > 1 ? `roboti ${list.slice(0, -1).join(', ')} a ${list[list.length - 1]}` : `robot ${list[0]}`);
+    for (const r of racers()) {
+      const path = ownPaths && ownPaths[r.id], end = path && path[path.length - 1];
+      if (!end || end.unknown) continue;
+      const off = !!r.dead !== !!end.dead || (!r.dead && (end.x !== r.x || end.y !== r.y));
+      if (!off) continue;
+      const w = (st.why && st.why[r.id]) || [], ids = (k) => [...new Set(w.filter((s) => s.startsWith(k + ':')).map((s) => nm(s.slice(k.length + 1))))];
+      const pushed = ids('push'), blocked = ids('block'), parts = [];
+      if (pushed.length) parts.push(`${pushed.length > 1 ? 'strčili' : 'strčil'} tě ${who(pushed)}`);
+      if (blocked.length) parts.push(`cestu ti ${blocked.length > 1 ? 'zastoupili' : 'zastoupil'} ${who(blocked)}`);
+      if (w.includes('wreck:')) parts.push('po zásazích ses rozpadl');
+      const text = parts.length ? parts.join(', ') : 'do cesty ti vjeli ostatní roboti';
+      send(r, { t: 'why', text: `🤔 Jinde než v náhledu: ${text}.` });
+    }
+    ownPaths = null;
+  }
+
   function afterRound() {
     anim = null; logLines = logLines.concat(roundLog).slice(-8); roundLog = [];
+    whyNotes();
     const last = st.winner || (st.mode !== 'coop' && st.limit && round >= st.limit);   // vítěz se vyhlásí hned, bez odhalení
     if (plans && !last) startReveal(); else { plans = null; finishRound(); }
   }

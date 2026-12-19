@@ -71,6 +71,13 @@ const Rules = (() => {
     Secrets.note(st, r, type, data);
   }
 
+  // proč robot skončil jinde než v náhledu: kdo ho strčil nebo mu zastoupil cestu (jen ve skutečné hře)
+  function why(st, r, k, o) {
+    if (!st.why || !r || r.id[0] !== 'r' || (o && o.id[0] !== 'r')) return;
+    const w = st.why[r.id] || (st.why[r.id] = []), s = k + ':' + (o ? o.id : '');
+    if (!w.includes(s)) w.push(s);
+  }
+
   function fall(st, e) {
     if (e.id[0] === 'k') { st.kegs = st.kegs.filter((k) => k !== e); return; }
     e.dead = true; e.hurtRound = true;
@@ -87,7 +94,7 @@ const Rules = (() => {
     if (r.dead || r.down || n <= 0) return 0;   // robot v odstávce je vypnutý: pára ani pistole mu neublíží
     if (has(r, 'pancir') && !r.armorUsed) { r.armorUsed = true; n--; st.log.push(`${r.name}: pancíř odrazil zásah`); if (!n) return 0; }
     r.dmg += n; r.hurtRound = true; note(st, r, 'hit', n); note(st, r, 'dmg', n);
-    if (r.dmg >= 10) { r.dead = true; r.wreck = true; r.fell = true; r.dmg = 9; r.loaded = false; st.log.push(`Robot ${r.name} se rozpadl`); say(st, 3, `${r.name} se rozpadá na šroubky!`); }
+    if (r.dmg >= 10) { why(st, r, 'wreck'); r.dead = true; r.wreck = true; r.fell = true; r.dmg = 9; r.loaded = false; st.log.push(`Robot ${r.name} se rozpadl`); say(st, 3, `${r.name} se rozpadá na šroubky!`); }
     return n;
   }
 
@@ -131,9 +138,10 @@ const Rules = (() => {
         if (!(st.crashLog = st.crashLog || []).includes(pair)) { st.crashLog.push(pair); st.log.push(`Bouračka: ${e.name} a ${o.name}`); }
         if (e.dead) return false;
       }
-      if (bots && has(o, 'podvozek')) return false;        // Těžký podvozek: nejde strčit
+      if (bots && has(o, 'podvozek')) { why(st, e, 'block', o); return false; }        // Těžký podvozek: nejde strčit
       const src = by || e;
-      if (o && !o.dead && !push(st, o, dir, src)) return false;
+      if (o && !o.dead && !push(st, o, dir, src)) { why(st, e, 'block', o); return false; }
+      if (bots) why(st, o, 'push', src);
       if (bots && src.id[0] === 'r' && !src.down) {   // robot v odstávce stojí: když ho někdo strčí do dalšího, nestrká on
         note(st, src, 'push', o);
         if (o.dead) { const f = (st.pend || []).find((q) => q.to === o.id && !q.by); if (f) f.by = src.id; note(st, src, 'pitPush', o); say(st, 4, `${src.name} posílá do sklepa soupeře: ${o.name}!`); }
@@ -187,7 +195,10 @@ const Rules = (() => {
         const clash = movers.some((o) => o !== e && tgt.get(o)[0] === x && tgt.get(o)[1] === y);
         const o = at(st, x, y);
         const stuck = tile(st, x, y) === '#' || clash || (o && (!tgt.has(o) || blocked.has(o)));
-        if (stuck) { blocked.add(e); changed = true; }
+        if (stuck) {
+          blocked.add(e); changed = true;
+          if (tile(st, x, y) !== '#') why(st, e, 'block', o || movers.find((q) => q !== e && q.id[0] === 'r' && tgt.get(q)[0] === x && tgt.get(q)[1] === y));
+        }
       }
     }
     for (const e of braked) brake(st, e, null);
@@ -259,7 +270,7 @@ const Rules = (() => {
 
   // provede celé kolo; programy jsou v r.prog (5 karet) nebo r.down = odstávka
   function runRound(st) {
-    st.frames = []; st.log = []; st.crashLog = []; st.pend = [];
+    st.frames = []; st.log = []; st.crashLog = []; st.pend = []; st.why = {};
     for (const r of st.robots) { r.roundTiles = 0; r.fell = false; }
     snap(st, 'Start kola');
     for (let reg = 0; reg < 5 && !st.winner; reg++) {

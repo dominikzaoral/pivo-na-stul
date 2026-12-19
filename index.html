@@ -144,7 +144,7 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 #cBody{flex:1;display:flex;flex-direction:column;padding:10px;gap:10px;min-height:0;overflow:auto}#bBuy{white-space:normal;line-height:1.2}
 #cBody>*{width:100%;max-width:520px;align-self:center}
 .sendRow{position:sticky;bottom:-10px;background:#2b1b11f0;padding:6px 0 10px;z-index:3;flex-wrap:wrap;row-gap:2px}.sendRow.more::after{content:'▼ níž je víc';flex:0 0 100%;text-align:center;font-size:11px;font-weight:800;color:var(--acc);line-height:1}.sendRow .nh{flex:0 0 31%;padding-left:4px;padding-right:4px;font-size:14px;line-height:1.15;white-space:normal}
-#cInfo:empty{display:none}
+#cInfo:empty{display:none}#cInfo{cursor:pointer}
 #mini.sm{max-height:24vh}
 #mini{width:100%;aspect-ratio:12/10;max-height:34vh;object-fit:contain;display:block;border-radius:10px;border:1px solid var(--line);background:#2b1b11;touch-action:none}
 .miniWrap{position:relative}
@@ -183,6 +183,7 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
     <input id="joinName" maxlength="12" placeholder="Tvoje jméno">
     <button class="pri" id="btnJoin">Připojit robota (mobil)</button>
     <div class="msg" id="homeMsg"></div>
+    <button id="btnHomeRules" onclick="Napoveda.open()">📖 Pravidla</button>
   </div>
 </div>
 
