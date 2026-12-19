@@ -976,7 +976,7 @@ const Host = (() => {
       const o = a.robots.find((q) => q.id === r.id), pl = players.find((p) => p.id === r.id);
       if (!o || !pl) continue;
       const fell = !o.dead && r.dead, stop = r.next > o.next, served = o.loaded && !r.loaded && !r.dead;
-      if (fell || stop || served) bubbles[r.id] = { text: LOOK.quips[cleanLook(pl.look).quip], t: now, at: null };
+      if (fell || stop || served) { const t = quipText(cleanLook(pl.look)); if (t) bubbles[r.id] = { text: t, t: now, at: null }; }
     }
   }
 

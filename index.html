@@ -68,6 +68,9 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 .colors button.sel{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
 .colors button.sel:disabled{opacity:1}
 .roster li .tag.wait{color:var(--dim);border-color:var(--line)}
+.ownQuip{display:flex;gap:8px;align-items:center;margin:-2px 0 4px}
+.ownQuip input{flex:1;min-width:0;font-size:17px}
+.ownQuip small{color:var(--dim);font-size:12px;min-width:38px;text-align:right}
 .pick small{display:block;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
 .maps button.sel{border-color:var(--acc);color:#fff;background:#6a4512}
 .lbl{font-size:13px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin-bottom:-6px}
@@ -257,7 +260,7 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 <script>
   // verze hry: při každém vydání zvýšit – soubory se pak nevezmou ze staré mezipaměti
   // a mobil s jinou verzí, než má tablet, se sám obnoví
-  window.VER = '20261219e';
+  window.VER = '20261219f';
   ['maps', 'rules', 'common', 'napoveda', 'komentator', 'host', 'client'].forEach((n) => document.write(`<script src="${n}.js?v=${window.VER}"><\/script>`));
 </script>
 </body>

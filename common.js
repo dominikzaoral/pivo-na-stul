@@ -172,11 +172,16 @@ const LOOK = {
   quips: ['Na zdraví!', 'Uhni!', 'To nebyla moje vina!', 'Ještě jedno!', 'Kdo to tu rozlil?', 'Pozor, jedu!', 'Hups…', 'Platím!', 'Jsem tu první!', 'Bez komentáře.',
     'Další rundu!', 'Mám žízeň!', 'Já nic, já muzikant.', 'Sorry jako!', 'To se vypije.', 'Kde je pípa?', 'Ťuk!', 'Ještě nezavírejte!', 'Hlavně klid.', 'Pivo nebo život!'],
 };
+// vlastní hláška = poslední položka výběru (quip === LOOK.quips.length), text v look.own
+const OWN_MAX = 24;
+const cleanOwn = (s) => [...(typeof s === 'string' ? s : '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trimStart()].slice(0, OWN_MAX).join('');
 function cleanLook(l) {
   const n = (v, max) => (Number.isInteger(v) && v >= 0 && v < max ? v : 0);
   l = l && typeof l === 'object' ? l : {};
-  return { hat: n(l.hat, LOOK.hats.length), face: n(l.face, LOOK.faces.length), quip: n(l.quip, LOOK.quips.length) };
+  return { hat: n(l.hat, LOOK.hats.length), face: n(l.face, LOOK.faces.length), quip: n(l.quip, LOOK.quips.length + 1), own: cleanOwn(l.own).trim() };
 }
+// text hlášky robota; prázdná vlastní = žádná bublina
+const quipText = (l) => (l.quip === LOOK.quips.length ? l.own || '' : LOOK.quips[l.quip] || '');
 
 // robot: tělo se otáčí podle směru, obličej a doplněk zůstávají rovně; bez look se kreslí písmeno label
 function drawRobot(ctx, x, y, dir, cs, color, label, alpha = 1, look = null, noArrow = false) {   // noArrow: garáž a lobby (šipka by zakryla klobouk)
@@ -317,7 +322,9 @@ function revealRow(name, color, cards, top) {
 function drawBubble(ctx, x, y, cs, text, alpha = 1) {
   const fs = Math.max(13, cs * 0.38);
   ctx.save(); ctx.globalAlpha = alpha; ctx.font = `bold ${fs}px system-ui`;
-  const w = ctx.measureText(text).width + fs, h = fs * 1.6, bx = Math.max(w / 2 + 4, Math.min(ctx.canvas.width - w / 2 - 4, x)), by = Math.max(h + 4, y - cs * 0.7);
+  let w = ctx.measureText(text).width + fs, f = fs;
+  if (w > ctx.canvas.width - 8) { f = fs * (ctx.canvas.width - 8) / w; ctx.font = `bold ${f}px system-ui`; w = ctx.measureText(text).width + f; }   // dlouhá vlastní hláška se zmenší
+  const h = fs * 1.6, bx = Math.max(w / 2 + 4, Math.min(ctx.canvas.width - w / 2 - 4, x)), by = Math.max(h + 4, y - cs * 0.7);
   ctx.fillStyle = '#fff6dd'; ctx.strokeStyle = '#05070f'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.roundRect(bx - w / 2, by - h, w, h, h / 2); ctx.fill(); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(x - fs * 0.3, by - 1); ctx.lineTo(x, by + fs * 0.5); ctx.lineTo(x + fs * 0.3, by - 1); ctx.fill();

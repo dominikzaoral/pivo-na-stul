@@ -162,8 +162,10 @@ const Client = (() => {
 
   // garáž: barva, doplněk, obličej a hláška; Připraven zamkne barvu ostatním a povolí start na tabletu
   function garage(text) {
+    const typing = document.activeElement && document.activeElement.id === 'gOwn';   // přerender během psaní nesmí vzít fokus
     deal = null; shop = null; mine = null; garText = text; $('cTimer').textContent = ''; $('cUps').classList.add('hidden'); $('upsSheet').classList.add('hidden');
     const rd = gar.ready ? 'disabled' : '', lockOf = (c) => gar.taken.find((t) => t.color === c), mineLock = lockOf(color);
+    const own = look.quip === LOOK.quips.length;
     const row = (k, label, list) => `<div class="pick"><button data-k="${k}" data-d="-1" ${rd}>◀</button><div><small>${label}</small><b>${esc(list[look[k]])}</b></div><button data-k="${k}" data-d="1" ${rd}>▶</button></div>`;
     const colors = COLORS.map((c) => { const l = lockOf(c); return `<button data-c="${c}" class="${c === color ? 'sel' : ''}" style="background:${c}" ${l || gar.ready ? 'disabled' : ''} aria-label="${l ? 'Barvu má ' + esc(l.name) : 'Barva'}">${l ? '🔒' : c === color ? '✓' : ''}</button>`; }).join('');
     const ready = gar.running
@@ -172,7 +174,8 @@ const Client = (() => {
         <div class="hint">${gar.ready ? 'Čekáme na ostatní a na start z tabletu.' : 'Až budeš mít robota hotového, ťukni na Připraven. Barva se tím zamkne ostatním.'}</div>`;
     $('cBody').innerHTML = `<div class="garage"><div class="sub" style="text-align:center">${esc(text)}</div><canvas id="gar" width="360" height="360"></canvas>
       <div class="pick colorPick"><small>Barva</small><div class="colors">${colors}</div></div>
-      ${row('hat', 'Na hlavě', LOOK.hats)}${row('face', 'Obličej', LOOK.faces)}${row('quip', 'Hláška', LOOK.quips)}
+      ${row('hat', 'Na hlavě', LOOK.hats)}${row('face', 'Obličej', LOOK.faces)}${row('quip', 'Hláška', [...LOOK.quips, '✏️ Vlastní hláška'])}
+      ${own ? `<div class="ownQuip"><input id="gOwn" maxlength="${OWN_MAX}" placeholder="Napiš svou hlášku" value="${esc(look.own || '')}" ${rd}><small id="gOwnN">${[...(look.own || '')].length}/${OWN_MAX}</small></div>` : ''}
       <div class="hint">Hlášku ukáže tablet, když tvůj robot dojede na zastávku, doručí sud nebo spadne. 🔒 = barvu už si zamkl jiný robot.</div>
       <button id="gRules">📖 Pravidla</button>${ready}</div>`;
     $('gRules').onclick = Napoveda.open;
@@ -182,7 +185,7 @@ const Client = (() => {
       color = b.dataset.c; localStorage.setItem('pivovar-color', color);
       send({ t: 'color', color }); top(); garage(text);
     }));
-    const lists = { hat: LOOK.hats, face: LOOK.faces, quip: LOOK.quips };
+    const lists = { hat: LOOK.hats, face: LOOK.faces, quip: [...LOOK.quips, ''] };
     $('cBody').querySelectorAll('.pick button[data-k]').forEach((b) => (b.onclick = () => {
       if (gar.ready) return;
       const k = b.dataset.k, n = lists[k].length;
@@ -191,9 +194,22 @@ const Client = (() => {
       send({ t: 'look', look });
       garage(text);
     }));
-    const ctx = $('gar').getContext('2d');
-    drawRobot(ctx, 180, 222, 0, 280, color || '#8a93a8', '', 1, look, true);
-    if (look.quip >= 0) drawBubble(ctx, 180, 62, 62, LOOK.quips[look.quip]);
+    const paint = () => {
+      const ctx = $('gar').getContext('2d');
+      ctx.clearRect(0, 0, 360, 360);
+      drawRobot(ctx, 180, 222, 0, 280, color || '#8a93a8', '', 1, look, true);
+      const q = quipText(look);
+      if (q) drawBubble(ctx, 180, 62, 62, q);
+    };
+    paint();
+    if ($('gOwn')) {   // vlastní hláška: překreslí jen obrázek (pole neztratí fokus), tabletu pošle po chvilce
+      let tm = 0;
+      const save = () => { clearTimeout(tm); look.own = cleanOwn($('gOwn').value).trim(); localStorage.setItem('pivovar-look', JSON.stringify(look)); send({ t: 'look', look }); };
+      $('gOwn').oninput = () => { look.own = cleanOwn($('gOwn').value); if ($('gOwn').value !== look.own) $('gOwn').value = look.own; $('gOwnN').textContent = `${[...look.own].length}/${OWN_MAX}`; paint(); clearTimeout(tm); tm = setTimeout(save, 600); };
+      $('gOwn').onchange = save;
+      $('gOwn').onkeydown = (e) => { if (e.key === 'Enter') $('gOwn').blur(); };
+      if (typing && !gar.ready) { const i = $('gOwn'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+    }
   }
 
   // 1000+ = červená karta; v zamčeném kroku už s pohybem, který padl
