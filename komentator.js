@@ -37,13 +37,14 @@ const Komentator = (() => {
 
   function caption(text) {
     const el = $('caption'); if (!el) return;
+    const ov = $('overlay'); if (ov && !ov.classList.contains('hidden')) return;   // konečná obrazovka: bez titulků
     el.textContent = '🎙️ ' + text; el.classList.add('on');
     showUntil = Date.now() + 3200;
     setTimeout(() => { if (Date.now() >= showUntil) el.classList.remove('on'); }, 3300);
   }
 
   // pauza: umlčet rozjetou hlášku
-  function stop() { if (synth) synth.cancel(); }
+  function stop() { if (synth) synth.cancel(); showUntil = 0; const el = $('caption'); if (el) el.classList.remove('on'); }
 
   return { enable, say, frame, stop, hasCzech: () => !!voice };
 })();

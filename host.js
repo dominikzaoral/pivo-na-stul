@@ -175,9 +175,9 @@ const Host = (() => {
     if (!st || !p.racing) return;
     if (phase === 'shop' && st.shop.order[st.shop.turn] === p.id) { st.shop.done.push(p.id); st.shop.late.push(p.id); nextBuyer(); }
     const on = racers().filter((x) => x.online);
-    if (phase === 'program' && !p.submitted && on.length && on.every((x) => x.submitted)) {
+    if (phase === 'program' && !p.submitted && on.length) {   // na vypadlého se čeká: aspoň 20 s, a když už všichni ostatní mají, nejvýš 20 s
       const t = Date.now() + 20000;
-      if (!timerEnd || timerEnd > t) { timerEnd = t; racers().forEach((x) => send(x, { t: 'timer', ms: 20000 })); }
+      if (timerEnd ? timerEnd < t : on.every((x) => x.submitted)) { timerEnd = t; racers().forEach((x) => send(x, { t: 'timer', ms: 20000 })); }
     }
   }
 
@@ -225,6 +225,7 @@ const Host = (() => {
 
   // ---------- kolo: obchod → odpočet → programování ----------
   function newRound() {
+    meSent = {};
     save('round');   // obnova po pádu tabletu začne tímto kolem
     round++; timerEnd = 0; lastReg = -1;
     Events.clear(st);   // konec dočasných změn plánu z minulého kola
@@ -466,14 +467,14 @@ const Host = (() => {
       if (!r || !end || end.unknown) continue;   // s náhodným pohybem se program s výsledkem srovnat nedá
       const fell = !!r.dead && !end.dead, saved = !r.dead && end.dead, d = r.dead || end.dead ? 0 : Math.abs(end.x - r.x) + Math.abs(end.y - r.y);
       const score = fell ? 100 : saved ? 60 : d;
-      if (score >= 2 && (!top || score > top.score)) top = { id: r.id, name: r.name, score, kind: fell ? 'fell' : saved ? 'saved' : 'off', d };
+      if (score >= 1 && (!top || score > top.score)) top = { id: r.id, name: r.name, score, kind: fell ? 'fell' : saved ? 'saved' : 'off', d };
     }
     const dice = plans.filter((p) => { const e = p.path[p.path.length - 1]; return e && e.unknown; }).map((p) => racers().find((x) => x.id === p.id)).filter(Boolean).map((r) => r.name);
     const text = !top && dice.length ? `${dice.join(' a ')} ${dice.length > 1 ? 'hráli' : 'hrál'} 🎲 náhodný pohyb – kam ${dice.length > 1 ? 'dojedou' : 'dojede'}, nevěděl nikdo.`
       : !top ? 'Všichni jeli podle programu.'
       : top.kind === 'fell' ? `Robot ${top.name} měl podle programu dojet jinam – a spadl!`
       : top.kind === 'saved' ? `Robot ${top.name} měl podle programu spadnout, a přece jede dál!`
-      : `Robot ${top.name} skončil o ${top.d} ${top.d < 5 ? 'pole' : 'polí'} jinde, než chtěl program.`;
+      : `Robot ${top.name} skončil o ${top.d} ${top.d === 1 ? 'pole' : top.d < 5 ? 'pole' : 'polí'} jinde, než chtěl program.`;
     reveal = { until: performance.now() + REVEAL_MS, top: top && top.id, text };
     phase = 'reveal';
     if (top) Komentator.say(text, 5);
@@ -496,11 +497,13 @@ const Host = (() => {
       const tr = showTrophies();
       show('overlay');
       players.filter((p) => !p.racing).forEach((p) => send(p, { t: 'lobby' }));
+      sendMe();
       racers().forEach((r) => send(r, { t: 'over', winner: wn, me: (winners || [st.winner]).includes(r), closing, tie, trophies: mine(tr, r) }));
       return;
     }
-    const n0 = st.log.length;
+    const n0 = st.log.length, open = racers().filter((r) => r.secret && !r.secret.done);
     Rules.endRound(st);
+    open.filter((r) => r.secret && r.secret.done).forEach((r) => send(r, { t: 'hit', me: true, text: `🤫 Tajný úkol splněn! +${Secrets.REWARD} ⚡` }));
     const res = st.mode === 'coop' ? Shift.endRound(st, round) : null;
     if (st.say && st.say.length) { Komentator.frame(st.say); st.say = []; }   // tajné úkoly vyhodnocené na konci kola hned
     logLines = logLines.concat(st.log.slice(n0)).slice(-8);
@@ -595,11 +598,13 @@ const Host = (() => {
       preRound.bots.forEach((b) => Object.assign(b.r, { next: b.next, x: b.x, y: b.y, dir: b.dir, dead: b.dead, rx: b.rx, ry: b.ry }));
     }
     const played = ['shop', 'count', 'program', 'exec'].includes(phase) ? round - 1 : round;   // rozehrané (i rozjeté) kolo se nepočítá
+    const po = played ? `Po ${played} ${played === 1 ? 'kole' : 'kolech'}` : 'Před koncem 1. kola';
     anim = null; reveal = null; plans = null; timerEnd = 0; phase = 'over'; sessionStorage.removeItem(SAVE);
     $('ovTitle').textContent = 'HRA UKONČENA';
     $('ovStats').textContent = st.mode === 'coop'
-      ? `Po ${played} ${played === 1 ? 'kole' : 'kolech'}: obslouženo ${st.delivered}/${st.target}, zmeškáno ${st.missed}.`
-      : `Po ${played} ${played === 1 ? 'kole' : 'kolech'}. Průběžné pořadí: ` + ranking().map((r, i) => `${i + 1}. ${r.name} (${Math.min(r.next - 1, st.map.last)}/${st.map.last})`).join(', ');
+      ? `${po}: obslouženo ${st.delivered}/${st.target}, zmeškáno ${st.missed}.`
+      : `${po}. Průběžné pořadí: ` + ranking().map((r, i) => `${i + 1}. ${r.name} (${Math.min(r.next - 1, st.map.last)}/${st.map.last})`).join(', ') + '. Při stejném počtu zastávek je výš, kdo má kratší cestu k další.';
+    sendMe();
     const tr = showTrophies(); $('step').textContent = ''; eventShown = 0; Komentator.stop(); $('caption').classList.remove('on');
     show('overlay');
     players.filter((p) => !p.racing).forEach((p) => send(p, { t: 'lobby' }));
@@ -646,7 +651,7 @@ const Host = (() => {
       const stt = !r.online ? 'bez spojení' : phase === 'shop' ? (st.shop.order[st.shop.turn] === r.id ? 'nakupuje…' : '') : phase !== 'program' ? (r.down ? 'odstávka' : '') : r.submitted ? (r.down ? 'odstávka ✓' : 'program hotový ✓') : 'skládá program…';
       const ups = `⚡${r.energy || 0} ${r.junk ? `<span title="Červené karty v ruce">🟥×${r.junk}</span> ` : ''}${(r.ups || []).map((id) => `<span title="${esc(UPGRADES[id].name)}">${UPGRADES[id].icon}</span>`).join('')}`;
       const pips = Array.from({ length: 10 }, (_, i) => `<i class="${i < r.dmg ? 'd' : ''}"></i>`).join('');
-      const goal = (r.ghost ? '👻 ' : '') + (coop ? (r.loaded ? '🍺' : '–') : `→ ${r.next > st.map.last ? '🏁' : r.next}`);
+      const goal = (phase === 'shop' || phase === 'count' ? `⚡${r.energy || 0} 🔧${r.dmg} ` : '') + (r.ghost ? '👻 ' : '') + (coop ? (r.loaded ? '🍺' : '–') : `→ ${r.next > st.map.last ? '🏁' : r.next}`);   // v obchodě i energie a poškození (jinak schované)
       return `<div class="pl"><span class="dot" style="background:${r.color}"></span><b>${esc(r.name)}</b><span>${goal}</span><span class="st">${stt}</span><span class="hp">${pips}</span><span class="st" style="grid-column:1/-1">${ups}</span></div>`;
     }).join('');
     const wait = players.filter((p) => !p.racing && p.online);
@@ -684,7 +689,7 @@ const Host = (() => {
       $('step').textContent = f.label;
       const m = /^Krok (\d)/.exec(f.label);
       if (m && +m[1] - 1 !== lastReg) { lastReg = +m[1] - 1; racers().forEach((r) => send(r, { t: 'reg', n: lastReg })); }
-      if (!paused && now - anim.t > dur) { anim.i++; anim.t = now; if (anim.i >= anim.frames.length) { afterRound(); return; } quips(anim.frames[anim.i - 1], anim.frames[anim.i], now); hitNotes(anim.frames[anim.i]); Komentator.frame(anim.frames[anim.i].say); renderSide(); }
+      if (!paused && now - anim.t > dur) { anim.i++; anim.t = now; if (anim.i >= anim.frames.length) { sendMe(); afterRound(); return; } sendMe(anim.frames[anim.i]); quips(anim.frames[anim.i - 1], anim.frames[anim.i], now); hitNotes(anim.frames[anim.i]); Komentator.frame(anim.frames[anim.i].say); renderSide(); }
     } else if (phase === 'shop') {
       const left = Math.max(0, Math.ceil((st.shop.until - Date.now()) / 1000));
       $('step').textContent = `Obchod: nakupuje ${players.find((p) => p.id === st.shop.order[st.shop.turn]).name} (${left} s)`;
@@ -729,10 +734,10 @@ const Host = (() => {
     }
     // karta události přes plán na začátku kola
     const ea = now - eventShown, e = EVENTS[st.map.event];
-    if (e && ea < 3500) {
+    if (e && ea < 2600) {   // krátce – pak je událost jen v panelu a plán je celý vidět
       const bw = Math.min(w * 0.9, cs * 11), pad = cs * 0.5;
       ctx.font = `${cs * 0.42}px system-ui`; const lines = wrapText(ctx, e.text, bw - pad * 2), lh = cs * 0.55;   // popis se zalomí do šířky karty
-      const a = Math.min(1, ea / 250, (3500 - ea) / 400), bh = cs * 1.7 + lines.length * lh, bx = (w - bw) / 2, by = Math.max(cs * 0.3, oy + cs * 0.3);   // nahoře, ať nezakrývá střed plánu
+      const a = Math.min(1, ea / 250, (2600 - ea) / 400), bh = cs * 1.7 + lines.length * lh, bx = (w - bw) / 2, by = Math.max(cs * 0.3, oy + cs * 0.3);   // nahoře, ať nezakrývá střed plánu
       ctx.globalAlpha = a; ctx.fillStyle = '#f3e6c4f5'; ctx.strokeStyle = '#5a3820'; ctx.lineWidth = cs * 0.08;
       ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, cs * 0.3); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#7a3b1a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${cs * 0.7}px 'Alfa Slab One', Georgia, serif`;
@@ -763,7 +768,7 @@ const Host = (() => {
       ctx.strokeStyle = pl.color; ctx.lineWidth = cs * (hot ? 0.14 : 0.08); ctx.setLineDash([cs * 0.18, cs * 0.12]); ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(cx(p.x), cy(p.y));
       let end = null;
-      for (const q of p.path) { if (q.unknown) { end = q; break; } ctx.lineTo(cx(q.x), cy(q.y)); end = q; if (q.dead) break; }
+      for (const q of p.path) { if (q.unknown) { end = q; break; } for (const [tx, ty] of q.cells || []) ctx.lineTo(cx(tx), cy(ty)); ctx.lineTo(cx(q.x), cy(q.y)); end = q; if (q.dead) break; }   // po projetých polích (i po pásu), ne šikmo
       ctx.stroke(); ctx.setLineDash([]);
       if (end.unknown) { ctx.font = `${cs * 0.6}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🎲', cx(end.x), cy(end.y)); }
       else if (end.dead) {
@@ -834,9 +839,19 @@ const Host = (() => {
     ctx.restore();
   }
   // zásahy na mobily: zasažený i střelec se to dozví hned při jízdě
+  // hlavička mobilu (→ zastávka, 🔧, ⚡) se mění s jízdou – posílá se jen změna
+  let meSent = {};
+  function sendMe(f) {
+    for (const r of racers()) {
+      const b = f && f.robots.find((q) => q.id === r.id), m = b ? { next: b.next, dmg: b.dmg, en: b.en, loaded: b.loaded } : { next: r.next, dmg: r.dmg, en: r.energy || 0, loaded: !!r.loaded };
+      const k = JSON.stringify(m); if (meSent[r.id] === k) continue;
+      meSent[r.id] = k; send(r, { t: 'me', ...m });
+    }
+  }
   function hitNotes(f) {
     if (!f) return;
     for (const e of f.ev || []) {   // pád, případně kdo ho strčil
+      if (e.t === 'secret') { const w = players.find((p) => p.id === e.who); if (w) send(w, { t: 'hit', me: true, text: `🤫 Tajný úkol splněn! +${Secrets.REWARD} ⚡` }); continue; }
       const t = players.find((p) => p.id === e.to); if (!t) continue;
       const by = e.by && players.find((p) => p.id === e.by);
       send(t, { t: 'hit', me: true, text: by ? `🕳️ Robot ${by.name} tě shodil` : '🕳️ Tvůj robot spadl' });

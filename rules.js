@@ -195,6 +195,7 @@ const Rules = (() => {
     movers.sort((a, b) => pr(b) - pr(a));
     for (const e of movers) if (!blocked.has(e)) {
       const [x, y] = tgt.get(e); e.x = x; e.y = y; note(st, e, 'belt');
+      if (e.id === 'rp' && st.trail) st.trail.push([x, y]);   // náhled: i pole projetá pásem (čára jde po pásu, ne šikmo)
       const t = tile(st, x, y); if (t === null || t === 'O') fall(st, e); else enter(st, e);
     }
     return true;
@@ -614,6 +615,7 @@ const Secrets = {
     Rules.gain(st, r, Secrets.REWARD); Rules.note(st, r, 'secret');
     st.log.push(`🤫 ${r.name} plní tajný úkol: ${s.text} (+${Secrets.REWARD} ⚡)`);
     Rules.say(st, 5, `Tajný úkol splněn! ${r.name}: ${s.text}`);
+    if (st.pend) st.pend.push({ t: 'secret', who: r.id });   // mobil to oznámí hned při jízdě
   },
   // úkoly vyhodnocované na konci kola
   endRound(st) {

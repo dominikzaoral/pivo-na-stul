@@ -137,6 +137,7 @@ const Client = (() => {
     if (m.t === 'exec') { execProg = m.prog; reg = -1; timerEnd = 0; people = m.people || []; reactOn = !!m.reactions; revealMsg = null; renderExec(); }
     if (m.t === 'reveal') { revealMsg = m; renderExec(); }
     if (m.t === 'reg') { reg = m.n; renderExec(); }
+    if (m.t === 'me' && deal) { Object.assign(deal.me, { next: m.next, dmg: m.dmg, loaded: m.loaded }); if (mine) mine.energy = m.en; top(head()); }   // hlavička jede s robotem
     if (m.t === 'over' && m.ended) { status(`⏹ Hra ukončena. ${m.text}`); myTrophies(m.trophies); return; }
     if (m.t === 'over' && m.coop) { status(m.win ? `🍺 Směna zvládnutá! Obslouženo ${m.delivered}/${m.target}.` : `${m.why} Obslouženo ${m.delivered}/${m.target}.`); myTrophies(m.trophies); navigator.vibrate && navigator.vibrate(m.win ? [100, 60, 100, 60, 400] : 300); return; }
     if (m.t === 'over') { status(`${m.closing ? '⏰ Zavíračka! ' : ''}${m.me ? (m.tie ? '🏆 Remíza – vyhráváš spolu s dalšími!' : '🏆 Vítězství!') : `Vítěz: ${m.winner}. Příště to vyjde!`}`); myTrophies(m.trophies); navigator.vibrate && navigator.vibrate(m.me ? [100, 60, 100, 60, 400] : 300); }
@@ -196,21 +197,28 @@ const Client = (() => {
       const left = m.hand.slice();
       m.draft.forEach((id, s) => { if (slots[s] || id == null) return; const i = left.findIndex((c) => c.id === id); if (i >= 0) slots[s] = left.splice(i, 1)[0]; });
     }
-    top(m.mode === 'coop'
-      ? `${m.me.loaded ? '🍺' : '○'} ${m.shift.delivered}/${m.shift.target} · 🔧${m.me.dmg}`
-      : `→${m.me.next > map.last ? '🏁' : m.me.next} 🔧${m.me.dmg} ${m.limit ? `⏰${m.round}/${m.limit}` : `k${m.round}`}`);
+    top(head());
     renderProgram();
     requestAnimationFrame(() => { if ($('mini')) drawMini(); });   // po rozvržení stránky ještě jednou (jinak mapa na chvíli přeteče)
     navigator.vibrate && navigator.vibrate(60);
+  }
+
+  // hlavička: další zastávka (Směna: sud a obsloužené stoly), poškození, kolo
+  function head() {
+    const m = deal;
+    return m.mode === 'coop'
+      ? `${m.me.loaded ? '🍺' : '○'} ${m.shift.delivered}/${m.shift.target} · 🔧${m.me.dmg}`
+      : `→${m.me.next > map.last ? '🏁' : m.me.next} 🔧${m.me.dmg} ${m.limit ? `⏰${m.round}/${m.limit}` : `k${m.round}`}`;
   }
 
   function renderProgram() {
     const usedIds = new Set(slots.filter(Boolean).map((c) => c.id));
     const full = slots.every(Boolean);
     const ghost = deal.ghost && !ghostSent;
+    // panel skřítka zůstane i po rozlití (jen ztichne) – karty pod ním neposkočí
     // skřítek hned pod mapou (na ni se ťuká) – jeden řádek s tlačítkem, aby ruka a Odeslat zůstaly na obrazovce
-    const gh = ghost ? `<div class="ghostBox"><div>👻 <b>Skřítek:</b> ${ghostSel ? 'pole vybráno – potvrď.' : 'ťukni na mapě na volné pole.'}</div><button id="bGhost" class="pri" ${ghostSel ? '' : 'disabled'}>Rozlít pivo sem</button></div>` : '';
-    $('cBody').innerHTML = `${eventHtml(deal.event, true)}<div class="miniWrap"><canvas id="mini" class="${!sent && (deal.me.reboot || ghost) ? 'sm' : ''}"></canvas></div>${gh}
+    const gh = deal.ghost && (!sent || !ghostSent) ? `<div class="ghostBox"><div>👻 <b>Skřítek:</b> ${ghostSent ? 'louže rozlitá ✓' : ghostSel ? 'pole vybráno – potvrď.' : 'ťukni na mapě na volné pole.'}</div><button id="bGhost" class="pri" ${ghostSel && !ghostSent ? '' : 'disabled'}>${ghostSent ? 'Rozlito ✓' : 'Rozlít pivo sem'}</button></div>` : '';
+    $('cBody').innerHTML = `${eventHtml(deal.event, true)}<div class="miniWrap"><canvas id="mini" class="${!sent && (deal.me.reboot || deal.ghost) ? 'sm' : ''}"></canvas></div>${gh}
       ${!sent && deal.me.reboot ? `<div class="evt faceBox">🔄 <b>Restart po pádu</b> – nic není zamčené. Natoč robota:
         <div class="opts faceOpts">${[0, 1, 2, 3].map((d) => `<button data-face="${d}" class="${deal.me.dir === d ? 'sel' : ''}">${['↑', '→', '↓', '←'][d]}${d === deal.me.faceDef ? ` <small>${deal.mode === 'coop' ? 'doprostřed' : 'k zastávce'}</small>` : ''}</button>`).join('')}</div></div>` : ''}
       <div class="hint">${sent === 'down' ? 'Odstávka: robot toto kolo stojí a celý se opraví. Čekáme na ostatní…' : sent ? 'Program odeslán. Čekáme na ostatní…' : deal.mode === 'coop' ? 'Karty nikomu neukazuj – řekni nahlas, kudy pojedeš. Bouračka poškodí oba roboty.' : 'Ťukni na kartu, přidá se do dalšího kroku. Ťuknutím na krok ji vrátíš.'}</div>
@@ -246,7 +254,7 @@ const Client = (() => {
       $('bSend').onclick = () => { send({ t: 'program', slots: slots.map((c) => c.id) }); sent = true; renderProgram(); };
       $('bDown').onclick = () => {
         const b = $('bDown');
-        if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Opravdu? Ťukni znovu'; b.style.borderColor = 'var(--bad)'; return; }
+        if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Opravdu? Ťukni znovu'; b.style.borderColor = 'var(--bad)'; if (!deal.me.dmg && !deal.hand.some((c) => c.k === 'X')) toast('Nemáš co opravit – odstávkou jen vynecháš kolo.'); return; }
         send({ t: 'down' }); sent = 'down'; slots = [null, null, null, null, null]; renderProgram();
       };
     }
@@ -258,11 +266,12 @@ const Client = (() => {
   // ---------- mini mapa: přiblížení dvěma prsty, posun jedním, dvojité ťuknutí přiblíží/oddálí ----------
   function geom(c) {
     const dpr = Math.min(2, devicePixelRatio || 1), w = c.clientWidth * dpr, h = c.clientHeight * dpr;
-    const cs = Math.min(w / map.w, h / map.h) * view.z;
+    const T = map.w > 13 && view.z <= 1.01 ? 40 * dpr : 0;   // celý velký plán: nahoře pruh pro tlačítko Přiblížit, ať nezakrývá pole
+    const cs = Math.min(w / map.w, (h - T) / map.h) * view.z;
     // střed nesmí plán odjet z obrazovky
     const clamp = (v, size, px) => (size * cs <= px ? size / 2 : Math.max(px / 2 / cs, Math.min(size - px / 2 / cs, v)));
     view.cx = clamp(view.cx, map.w, w); view.cy = clamp(view.cy, map.h, h);
-    return { dpr, w, h, cs, ox: w / 2 - view.cx * cs, oy: h / 2 - view.cy * cs };
+    return { dpr, w, h, cs, ox: w / 2 - view.cx * cs, oy: (h + T) / 2 - view.cy * cs };
   }
 
   function bindMini() {
@@ -439,7 +448,7 @@ const Client = (() => {
     let px = me.x, py = me.y;
     ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = cs * 0.08; ctx.setLineDash([cs * 0.15, cs * 0.1]);
     ctx.beginPath(); ctx.moveTo(ox + (px + 0.5) * cs, oy + (py + 0.5) * cs);
-    for (const p of path) { if (p.unknown) break; ctx.lineTo(ox + (p.x + 0.5) * cs, oy + (p.y + 0.5) * cs); }
+    for (const p of path) { if (p.unknown) break; for (const [tx, ty] of p.cells || []) ctx.lineTo(ox + (tx + 0.5) * cs, oy + (ty + 0.5) * cs); ctx.lineTo(ox + (p.x + 0.5) * cs, oy + (p.y + 0.5) * cs); }   // po polích, i po pásu
     ctx.stroke(); ctx.setLineDash([]);
     drawRobot(ctx, ox + (me.x + 0.5) * cs, oy + (me.y + 0.5) * cs, me.dir, cs * 1.15, me.color, '', 1, me.look);
     if (me.loaded) drawKeg(ctx, ox + (me.x + 0.8) * cs, oy + (me.y + 0.2) * cs, cs * 0.45);
