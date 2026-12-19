@@ -303,14 +303,14 @@ function drawKeg(ctx, x, y, cs) {
 
 function homeInit() {
   const code = (new URLSearchParams(location.search).get('j') || '').toUpperCase();
-  if (code) $('joinCode').value = code;
+  $('joinCode').value = code || sessionStorage.getItem('pivovar-join') || '';   // po obnovení mobilu zůstane kód hry
   $('joinName').value = localStorage.getItem('pivovar-name') || '';
   $('btnHost').onclick = () => { keepAwake(); Host.start(); };
   $('btnJoin').onclick = () => {
     const c = $('joinCode').value.trim().toUpperCase(), n = $('joinName').value.trim();
     if (c.length !== 4) return ($('homeMsg').textContent = 'Kód hry má 4 písmena.');
     if (!n) return ($('homeMsg').textContent = 'Napiš svoje jméno.');
-    localStorage.setItem('pivovar-name', n); keepAwake(); Client.start(c, n);
+    localStorage.setItem('pivovar-name', n); sessionStorage.setItem('pivovar-join', c); keepAwake(); Client.start(c, n);
   };
   if (code) { $('btnHost').classList.add('hidden'); $('joinName').focus(); }
   if (typeof Peer === 'undefined') $('homeMsg').textContent = 'Nenačetla se knihovna PeerJS – je zařízení online?';

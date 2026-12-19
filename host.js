@@ -42,7 +42,7 @@ const Host = (() => {
     $('btnGo').onclick = () => { if (phase === 'pause') resumeRound(); };
     $('btnReveal').onclick = () => { if (phase === 'reveal' && reveal && !paused) endReveal(); };
     $('btnPause').onclick = togglePause;
-    showResume();
+    showResume(); refresh();   // po obnovení tabletu hned vidět, na koho se čeká
     openPeer();
     setInterval(heartbeat, 2000);
     requestAnimationFrame(loop);
@@ -192,12 +192,16 @@ const Host = (() => {
 
   function refresh() {
     const on = players.filter((p) => p.online);
-    $('hostRoster').classList.toggle('many', players.length > 2);   // od 3 hráčů dva sloupce – lobby se vejde na 1024×768
-    $('hostRoster').innerHTML = players.length
-      ? players.map((p) => `<li class="${p.online ? '' : 'off'}"><span class="who"><canvas data-r="${p.id}" width="88" height="88"></canvas>${esc(p.name)}</span><span class="tag">${p.online ? 'připojeno' : 'bez spojení'}</span></li>`).join('')
+    // po obnovení tabletu: hráči rozehrané hry, kteří se ještě nepřipojili, jsou v seznamu taky (čekají)
+    let saved = null; if (!st) try { saved = JSON.parse(sessionStorage.getItem(SAVE)); } catch (e) { /* nic */ }
+    const wait = saved ? saved.players.filter((q) => q.racing && !players.some((p) => p.name.toLowerCase() === q.name.toLowerCase())).map((q) => ({ ...q, id: 'w' + q.id, online: false, wait: true })) : [];
+    const all = players.concat(wait);
+    $('hostRoster').classList.toggle('many', all.length > 2);   // od 3 hráčů dva sloupce – lobby se vejde na 1024×768
+    $('hostRoster').innerHTML = all.length
+      ? all.map((p) => `<li class="${p.online ? '' : 'off'}"><span class="who"><canvas data-r="${p.id}" width="88" height="88"></canvas>${esc(p.name)}</span><span class="tag">${p.online ? 'připojeno' : p.wait ? 'čeká se' : 'bez spojení'}</span></li>`).join('')
       : '<li class="off">Zatím nikdo…</li>';
     $('hostRoster').querySelectorAll('canvas').forEach((c) => {
-      const p = players.find((x) => x.id === c.dataset.r);
+      const p = all.find((x) => x.id === c.dataset.r);
       drawRobot(c.getContext('2d'), 44, 50, 0, 64, p.color, '', 1, p.look);
     });
     $('btnStart').disabled = on.length < 1;
@@ -316,7 +320,8 @@ const Host = (() => {
 
   function sendDeal(r) {
     send(r, {
-      t: 'deal', round, limit: st.mode === 'coop' ? 0 : st.limit || 0, mapId, stops: st.mode === 'coop' ? null : st.map.last, hand: r.hand, locked: r.locked, submitted: r.submitted,
+      t: 'deal', round, limit: st.mode === 'coop' ? 0 : st.limit || 0, mapId, stops: st.mode === 'coop' ? null : st.map.last, hand: r.hand, locked: r.locked, submitted: r.submitted ? (r.down ? 'down' : true) : false,
+      prog: r.submitted && !r.down ? (r.prog || []).map((c) => (c ? c.id : null)) : null,
       me: { x: r.x, y: r.y, dir: r.dir, dmg: r.dmg, next: r.next, color: r.color, loaded: !!r.loaded, look: r.look, energy: r.energy, ups: r.ups, tmp: r.tmp, newHand: r.tmp.newHand === 1, reboot: !!r.reboot, faceDef: r.reboot ? Rules.faceTo(st, r) : null },
       sockets: st.map.sockets.map((k) => k.charged),
       mode: st.mode || 'race', orders: st.orders || [], shift: st.mode === 'coop' ? { delivered: st.delivered, target: st.target, mood: st.mood, rounds: st.rounds } : null,
@@ -344,21 +349,21 @@ const Host = (() => {
     }
     if (m.t === 'ghost') {   // skřítek po pádu rozlije pivo na volné pole
       if (phase !== 'program' || !r.ghost || !Mods.free(st, m.x | 0, m.y | 0)) return;
-      Mods.set(st, m.x | 0, m.y | 0, '~'); r.ghost = false;
+      Mods.set(st, m.x | 0, m.y | 0, '~'); r.ghost = false; saveSoon();
       logLines = logLines.concat(`👻 ${r.name} rozlévá pivo`).slice(-8);
       Komentator.say(`Skřítek ${r.name} rozlévá pivo. Pozor, klouže to!`, 4);
       sendMods(); refresh(); return;
     }
     if (phase !== 'program' || !r.racing || r.submitted) return;
-    if (m.t === 'draft') { if (Array.isArray(m.slots)) r.draft = m.slots.slice(0, 5); return; }   // rozpracovaný program
-    if (m.t === 'face') { if (r.reboot && [0, 1, 2, 3].includes(m.dir)) { r.dir = m.dir; refresh(); } return; }   // směr po návratu z pádu
+    if (m.t === 'draft') { if (Array.isArray(m.slots)) r.draft = m.slots.slice(0, 5); saveSoon(); return; }   // rozpracovaný program
+    if (m.t === 'face') { if (r.reboot && [0, 1, 2, 3].includes(m.dir)) { r.dir = m.dir; saveSoon(); refresh(); } return; }   // směr po návratu z pádu
     if (m.t === 'newhand') {   // Nová ruka: vymění nezamčené karty v ruce
       if (r.tmp.newHand !== 1) return;
       // nové karty se berou z balíčku dřív, než se stará ruka vrátí (jinak by mohly přijít tytéž)
       // červené karty Nová ruka nevymění
       const red = r.hand.filter((c) => c.k === 'X'), old = r.hand.filter((c) => c.k !== 'X'), fresh = st.cardDeck.splice(0, old.length), back = shuffle(old.slice());
       r.tmp.newHand = 2; r.hand = fresh.concat(back.splice(0, old.length - fresh.length), red); st.cardDeck = shuffle(st.cardDeck.concat(back)); r.draft = null;
-      sendDeal(r); return;
+      save('program'); sendDeal(r); return;
     }
     if (m.t === 'down') { r.down = true; r.prog = []; r.submitted = true; racers().filter((x) => x !== r).forEach((x) => send(x, { t: 'others', others: othersOf(x) })); }   // náhled ostatních: do odstávky se nestřílí
     if (m.t === 'program' && Array.isArray(m.slots) && m.slots.length === 5) {
@@ -372,6 +377,11 @@ const Host = (() => {
       r.prog = prog; r.submitted = true;
     }
     if (!r.submitted) return;
+    save('program');   // odeslaný program přežije obnovení tabletu
+    progress();
+  }
+  // po odeslání programu: od poloviny odeslaných běží odpočet, když mají všichni, jede se
+  function progress() {
     const done = racers().filter((x) => x.submitted).length;
     if (!timerEnd && done >= Math.ceil(racers().length / 2) && done < racers().length) {
       timerEnd = Date.now() + PROGRAM_SECONDS * 1000;
@@ -521,7 +531,10 @@ const Host = (() => {
   }
 
   // ---------- rozehraná hra přežije obnovení stránky tabletu ----------
+  let saveT = 0;
+  const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(() => { if (phase === 'program') save('program'); }, 800); };
   function save(stage) {
+    clearTimeout(saveT);
     try {
       const { robots, frames, ...rest } = st;
       sessionStorage.setItem(SAVE, JSON.stringify({ stage, round, mapId, mode, level, stops, size, logLines, st: rest, players: players.map(({ conn, ...p }) => p) }));
@@ -533,7 +546,7 @@ const Host = (() => {
       <div class="row" style="margin-top:8px"><button class="pri grow" id="btnResume">Pokračovat</button><button id="btnDrop">Zahodit</button></div></div>` : '';
     if (!s) return;
     ({ mapId, mode, level, stops, size } = s); limit = (s.st && s.st.limit) || 0; markMap();
-    $('btnDrop').onclick = () => { sessionStorage.removeItem(SAVE); showResume(); };
+    $('btnDrop').onclick = () => { sessionStorage.removeItem(SAVE); showResume(); refresh(); };
     $('btnResume').onclick = () => {
       ({ round, mapId, mode, level, stops, size } = s); logLines = s.logLines || []; roundLog = []; resumeStage = s.stage || 'round';
       const now = players;   // kdo už se mezitím připojil, zůstane připojený
@@ -560,7 +573,11 @@ const Host = (() => {
   // obnovená hra pokračuje tam, kde se uložila: začátek kola, programování (po obchodě), nebo jízda (stejné programy)
   function resumeRound() {
     if (resumeStage === 'exec') { phase = 'program'; racers().forEach((r) => sendDeal(r)); execute(); }   // programy jsou uložené; mobil dostane karty znovu, ať ukáže svůj program
-    else if (resumeStage === 'program') { phase = 'program'; dealCards(); } else newRound();
+    else if (resumeStage === 'program') {   // karty zůstanou, odeslané programy taky; odpočet se rozběhne znovu
+      phase = 'program'; timerEnd = 0; progStart = Date.now();
+      racers().forEach((r) => { sendDeal(r); send(r, { t: 'hit', text: r.submitted ? '↩ Tablet se obnovil – tvůj odeslaný program platí' : '↩ Tablet se obnovil – karty zůstaly, skládej dál' }); });
+      progress();
+    } else newRound();
   }
 
   // trofeje na konci hry (tablet ukáže všechny, mobil jen své)
@@ -615,10 +632,11 @@ const Host = (() => {
     $('btnReveal').classList.toggle('hidden', !reveal);
     $('btnPause').textContent = paused ? '▶ Pokračovat' : '⏸ Pauza';
     $('btnPause').classList.toggle('pri', !!paused);
+    $('side').classList.toggle('coop', st.mode === 'coop');   // Směna má navíc objednávky: hustší panel
     $('side').classList.toggle('rv', !!reveal || phase === 'shop' || phase === 'count');   // při odhalení a v obchodě úspornější panel (vejde se na 1024×768)   // při odhalení úspornější panel (vejde se na 1024×768)
     $('shiftInfo').innerHTML = coop
-      ? `<div><b>Obslouženo ${st.delivered}/${st.target}</b> · hosté ${'❤️'.repeat(Math.max(0, st.mood))}${'🖤'.repeat(Shift.MOOD - Math.max(0, st.mood))}</div>`
-        + st.orders.map((o) => `<div class="pl" style="grid-template-columns:1fr auto"><span>Stůl ${o.table}</span><b style="color:${o.left <= 2 ? 'var(--bad)' : 'var(--acc)'}">${o.left} ${o.left === 1 ? 'kolo' : o.left < 5 ? 'kola' : 'kol'}</b></div>`).join('')
+      ? `<div class="sh"><b>Obslouženo ${st.delivered}/${st.target}</b><span>hosté ${'❤️'.repeat(Math.max(0, st.mood))}${'🖤'.repeat(Shift.MOOD - Math.max(0, st.mood))}</span></div>`
+        + (st.orders.length ? `<div class="ords">${st.orders.map((o) => `<span>Stůl ${o.table} <b style="color:${o.left <= 2 ? 'var(--bad)' : 'var(--acc)'}">${o.left} ${o.left === 1 ? 'kolo' : o.left < 5 ? 'kola' : 'kol'}</b></span>`).join('')}</div>` : '')
       : '';
     $('players').innerHTML = racers().map((r0) => {
       const r = shown(r0);

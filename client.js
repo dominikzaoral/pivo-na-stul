@@ -191,6 +191,7 @@ const Client = (() => {
     timerEnd = m.timer > 0 ? Date.now() + m.timer : 0;
     color = m.me.color;
     slots = [0, 1, 2, 3, 4].map((s) => m.locked[s] || null);
+    if (m.prog) slots = slots.map((c, s) => c || m.hand.find((h) => h.id === m.prog[s]) || null);   // odeslaný program (po obnovení tabletu nebo mobilu)
     if (m.draft && !m.submitted) {   // po obnovení mobilu vrátit rozložené karty
       const left = m.hand.slice();
       m.draft.forEach((id, s) => { if (slots[s] || id == null) return; const i = left.findIndex((c) => c.id === id); if (i >= 0) slots[s] = left.splice(i, 1)[0]; });
@@ -523,7 +524,9 @@ const Client = (() => {
   function moreHint() {
     const b = $('cBody'), el = $('cMore'); if (!b || !el) return;
     const more = !pausedNow && b.scrollHeight - b.scrollTop - b.clientHeight > 30;
-    el.classList.toggle('hidden', !more);
+    const bar = b.querySelector('.sendRow');   // při programování je šipka pod tlačítky ve spodní liště, nic nepřekrývá
+    if (bar) bar.classList.toggle('more', more);
+    el.classList.toggle('hidden', !more || !!bar);
   }
 
   function tick() {

@@ -115,8 +115,8 @@ const Rules = (() => {
     return false;
   }
 
-  // posun o 1 pole se strkáním
-  function push(st, e, dir) {
+  // posun o 1 pole se strkáním; by = robot, který řetěz strkání začal (shození se počítá jemu)
+  function push(st, e, dir, by) {
     const nx = e.x + DX[dir], ny = e.y + DY[dir], t = tile(st, nx, ny);
     if (t === '#') { if (e.id === 'rp') st.bump = [nx, ny]; return false; }   // náhled: krok do zdi
     if (brake(st, e, t)) return false;
@@ -132,10 +132,11 @@ const Rules = (() => {
         if (e.dead) return false;
       }
       if (bots && has(o, 'podvozek')) return false;        // Těžký podvozek: nejde strčit
-      if (o && !o.dead && !push(st, o, dir)) return false;
-      if (bots) {
-        note(st, e, 'push', o);
-        if (o.dead) { const f = (st.pend || []).find((q) => q.to === o.id && !q.by); if (f) f.by = e.id; note(st, e, 'pitPush', o); say(st, 4, `${e.name} posílá do sklepa soupeře: ${o.name}!`); }
+      const src = by || e;
+      if (o && !o.dead && !push(st, o, dir, src)) return false;
+      if (bots && src.id[0] === 'r' && !src.down) {   // robot v odstávce stojí: když ho někdo strčí do dalšího, nestrká on
+        note(st, src, 'push', o);
+        if (o.dead) { const f = (st.pend || []).find((q) => q.to === o.id && !q.by); if (f) f.by = src.id; note(st, src, 'pitPush', o); say(st, 4, `${src.name} posílá do sklepa soupeře: ${o.name}!`); }
       }
       if (bots && st.mode !== 'coop' && has(e, 'narazniky')) hurt(st, o, 1);
     }
@@ -231,7 +232,8 @@ const Rules = (() => {
       if (r && got > 0 && h.id[0] === 'r') { note(st, r, 'shoot', h); shots.push(`${r.name} → ${h.name}`); }   // Ostrostřelec a tajný úkol jen za skutečný zásah
     }
     if (shots.length) st.log.push(`🔫 ${shots.join(', ')}`);   // kdo koho trefil – i bez komentátora
-    const what = Rules.steamNow(st) ? (st.mode === 'coop' ? 'Pára' : 'Pára a pistole') : st.mode === 'coop' ? '' : 'Pistole';
+    const guns = st.mode !== 'coop' && ev(st) !== 'ucpane';   // Ucpané pistole: krok pistolí se neukazuje
+    const what = Rules.steamNow(st) ? (guns ? 'Pára a pistole' : 'Pára') : guns ? 'Pistole' : '';
     if (what || hits.length) snap(st, hitNames.length ? `${what}: zásah ${[...new Set(hitNames)].join(', ')}` : what, beams);
     if (st.mode === 'coop') return shift(st);
     for (const r of alive(st)) stopAt(st, r);   // točnou nebo strčením na zastávku
