@@ -8,7 +8,7 @@ const Host = (() => {
   let limit = 0;   // Zavíračka: po kolika kolech závod skončí (0 = bez limitu)
   const SOON = { coop: true, limit: true };   // zatím nehratelné: Směna a Zavíračka (v lobby zešedlé); povolit = false
   let peer = null, code = '', players = [], size = 'male', mapId = SIZES.male.maps[0], mode = 'race', level = 'normal', stops = 3, st = null, phase = 'lobby', round = 0;
-  let timerEnd = 0, anim = null, logLines = [], roundLog = [], lastReg = -1, bubbles = {}, eventShown = 0, idTries = 0, plans = null, reveal = null, reacts = [], lastId = 0, resumeStage = 'round', endAsk = 0;
+  let timerEnd = 0, anim = null, logLines = [], roundLog = [], lastReg = -1, bubbles = {}, eventShown = 0, idTries = 0, plans = null, reveal = null, reacts = [], lastId = 0, resumeStage = 'round', endAsk = 0, preRound = null;
   const SAVE = 'pivovar-save', CODE = 'pivovar-code';
   // zpestření zapnutá v lobby (pamatuje si tablet)
   let opts = (() => {
@@ -18,7 +18,7 @@ const Host = (() => {
 
   function start() {
     show('home', false); show('hostLobby');
-    $('modes').innerHTML = `<button data-x="race" class="grow">🏁 Závod</button><button data-x="coop" class="grow"${SOON.coop ? ' disabled title="Připravujeme"' : ''}>🍺 Směna (spolupráce)</button>`;
+    $('modes').innerHTML = `<button data-x="race" class="grow">🏁 Závod</button><button data-x="coop" class="grow"${SOON.coop ? ' disabled title="Připravujeme"' : ''}>🍺 Směna${SOON.coop ? ' <small>– připravujeme</small>' : ' (spolupráce)'}</button>`;
     $('modes').querySelectorAll('button').forEach((b) => (b.onclick = () => { if (b.disabled) return; mode = b.dataset.x; markMap(); }));
     $('sizes').innerHTML = Object.entries(SIZES).map(([id, s]) => `<button data-z="${id}" class="grow">${esc(s.name)}</button>`).join('');
     $('sizes').querySelectorAll('button').forEach((b) => (b.onclick = () => { size = b.dataset.z; mapId = SIZES[size].maps[0]; markMap(); }));
@@ -69,7 +69,7 @@ const Host = (() => {
     $('levels').innerHTML = coop
       ? Object.entries(Shift.LEVELS).map(([id, l]) => `<button data-l="${id}" class="grow ${id === level ? 'sel' : ''}">${l.name}</button>`).join('')
       : [1, 2, 3, 4, 5].map((n) => `<button data-n="${n}" class="grow ${n === stops ? 'sel' : ''}">${n}</button>`).join('')
-        + `<button id="btnLimit" class="${limit ? 'sel' : ''}" ${SOON.limit ? 'disabled title="Připravujeme"' : 'title="Zavíračka: po tolika kolech vyhraje, kdo je nejdál"'}>⏰ Zavíračka: ${limit ? limit + ' kol' : 'ne'}</button>`;
+        + `<button id="btnLimit" class="${limit ? 'sel' : ''}" ${SOON.limit ? 'disabled title="Připravujeme"' : 'title="Zavíračka: po tolika kolech vyhraje, kdo je nejdál"'}>⏰ Zavíračka${SOON.limit ? ' <small>– připravujeme</small>' : `: ${limit ? limit + ' kol' : 'ne'}`}</button>`;
     $('levels').querySelectorAll('button[data-n],button[data-l]').forEach((b) => (b.onclick = () => { if (coop) level = b.dataset.l; else stops = +b.dataset.n; markMap(); }));
     if ($('btnLimit') && !SOON.limit) $('btnLimit').onclick = () => { const L = [0, 6, 8, 10, 15, 20]; limit = L[(L.indexOf(limit) + 1) % L.length]; markMap(); };
     $('btnStart').textContent = coop ? 'Začít směnu' : 'Start závodu';
@@ -413,6 +413,8 @@ const Host = (() => {
       path: r.down || r.dead ? [] : Rules.preview(st.map, { ...r, mode: st.mode, tmp: { ...r.tmp }, ups: (r.ups || []).slice() }, r.prog),
     })) : null;
     racers().forEach((r) => send(r, execMsg(r)));
+    // stav před kolem: Ukončit hru během jízdy počítá jen dohraná kola (kolo je spočítané předem, animace ho jen přehrává)
+    preRound = { winner: st.winner, stats: JSON.parse(JSON.stringify(st.stats || {})), bots: racers().map((r) => ({ r, next: r.next, x: r.x, y: r.y, dir: r.dir, dead: r.dead, rx: r.rx, ry: r.ry })) };
     const frames = Rules.runRound(st);
     anim = { frames, i: 0, t: performance.now() };
     roundLog = st.log.slice();   // log se ukazuje postupně s animací
@@ -571,7 +573,7 @@ const Host = (() => {
     if (resumeStage === 'exec') { phase = 'program'; racers().forEach((r) => sendDeal(r)); execute(); }   // programy jsou uložené; mobil dostane karty znovu, ať ukáže svůj program
     else if (resumeStage === 'program') {   // karty zůstanou, odeslané programy taky; odpočet se rozběhne znovu
       phase = 'program'; timerEnd = 0; progStart = Date.now();
-      racers().forEach((r) => { sendDeal(r); send(r, { t: 'hit', text: r.submitted ? '↩ Tablet se obnovil – tvůj odeslaný program platí' : '↩ Tablet se obnovil – karty zůstaly, skládej dál' }); });
+      racers().forEach((r) => { sendDeal(r); send(r, { t: 'hit', text: r.down ? '↩ Tablet se obnovil – tvoje odstávka platí' : r.submitted ? '↩ Tablet se obnovil – tvůj odeslaný program platí' : '↩ Tablet se obnovil – karty zůstaly, skládej dál' }); });
       progress();
     } else newRound();
   }
@@ -588,7 +590,11 @@ const Host = (() => {
   function endEarly() {
     if (!st || phase === 'over' || phase === 'lobby') { toLobby(); return; }
     if (paused) { paused = 0; players.forEach((p) => send(p, { t: 'pause', on: false })); }
-    const played = ['shop', 'count', 'program'].includes(phase) ? round - 1 : round;   // rozehrané kolo bez jízdy se nepočítá
+    if (phase === 'exec' && preRound) {   // rozjeté kolo se nepočítá: pořadí a trofeje podle stavu před ním
+      st.winner = preRound.winner; st.stats = preRound.stats;
+      preRound.bots.forEach((b) => Object.assign(b.r, { next: b.next, x: b.x, y: b.y, dir: b.dir, dead: b.dead, rx: b.rx, ry: b.ry }));
+    }
+    const played = ['shop', 'count', 'program', 'exec'].includes(phase) ? round - 1 : round;   // rozehrané (i rozjeté) kolo se nepočítá
     anim = null; reveal = null; plans = null; timerEnd = 0; phase = 'over'; sessionStorage.removeItem(SAVE);
     $('ovTitle').textContent = 'HRA UKONČENA';
     $('ovStats').textContent = st.mode === 'coop'
@@ -628,6 +634,7 @@ const Host = (() => {
     $('btnReveal').classList.toggle('hidden', !reveal);
     $('btnPause').textContent = paused ? '▶ Pokračovat' : '⏸ Pauza';
     $('btnPause').classList.toggle('pri', !!paused);
+    $('side').classList.toggle('many', racers().length >= 5);   // 5–6 hráčů: hustší panel a kratší log
     $('side').classList.toggle('coop', st.mode === 'coop');   // Směna má navíc objednávky: hustší panel
     $('side').classList.toggle('rv', !!reveal || phase === 'shop' || phase === 'count');   // při odhalení a v obchodě úspornější panel (vejde se na 1024×768)   // při odhalení úspornější panel (vejde se na 1024×768)
     $('shiftInfo').innerHTML = coop
@@ -644,7 +651,8 @@ const Host = (() => {
     }).join('');
     const wait = players.filter((p) => !p.racing && p.online);
     if (wait.length) $('players').innerHTML += `<div class="sub" style="font-size:13px">V garáži čeká: ${wait.map((p) => `<b style="color:${p.color}">${esc(p.name)}</b>`).join(', ')} – přidá se do další hry.</div>`;
-    const lines = anim ? logLines.concat(roundLog.slice(0, anim.frames[anim.i].ln)).slice(-8) : logLines;
+    let lines = anim ? logLines.concat(roundLog.slice(0, anim.frames[anim.i].ln)).slice(-8) : logLines;
+    if (racers().length >= 5) lines = lines.slice(-4);
     $('log').innerHTML = lines.map((l) => `<div>${esc(l)}</div>`).join('');
   }
 
@@ -734,7 +742,7 @@ const Host = (() => {
       ctx.globalAlpha = 1;
     }
     if (beams) for (const b of beams) if (b.to && b.hurt && bt > SHOT_FLY) drawSplash(ctx, b, ox, oy, cs, bt);
-    if (reveal) drawRevealBanner(ctx, w, cs, now);
+    if (reveal) drawRevealBanner(ctx, w, h, cs, oy, now);
     drawReacts(ctx, cs, now);
     if (paused) drawPause(ctx, w, h, cs);
     for (const [id, b] of Object.entries(bubbles)) {
@@ -853,15 +861,19 @@ const Host = (() => {
     if (line) out.push(line);
     return out;
   }
-  function drawRevealBanner(ctx, w, cs, now) {
+  function drawRevealBanner(ctx, w, h, cs, oy, now) {
     const a = Math.min(1, (REVEAL_MS - (reveal.until - now)) / 300, (reveal.until - now) / 400);
     const fs = Math.max(14, cs * 0.42); ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.font = `bold ${fs}px system-ui`;
     const t = '🔍 ' + reveal.text, lines = wrapText(ctx, t, w * 0.94 - fs * 2), lh = fs * 1.3;   // dlouhý text se zalomí
     const bw = Math.min(w * 0.94, Math.max(...lines.map((l) => ctx.measureText(l).width)) + fs * 2), bh = fs * 0.7 + lines.length * lh;
     ctx.fillStyle = '#f3e6c4f5'; ctx.strokeStyle = '#5a3820'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.roundRect((w - bw) / 2, fs * 0.5, bw, bh, Math.min(bh / 2, fs)); ctx.fill(); ctx.stroke();
+    // nápis nahoře, ledaže by tam zakryl robota a dole ne – pak dole
+    const rows = Math.max(0, Math.ceil((fs * 0.5 + bh - oy) / cs)), H = st.map.h;
+    const hit = (lo, hi) => racers().filter((r) => !r.dead && r.y >= lo && r.y < hi).length;
+    const y0 = rows && hit(0, rows) > hit(H - rows, H) ? h - fs * 0.5 - bh : fs * 0.5;
+    ctx.beginPath(); ctx.roundRect((w - bw) / 2, y0, bw, bh, Math.min(bh / 2, fs)); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#5a2a10'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    lines.forEach((l, i) => ctx.fillText(l, w / 2, fs * 0.5 + fs * 0.35 + (i + 0.5) * lh));
+    lines.forEach((l, i) => ctx.fillText(l, w / 2, y0 + fs * 0.35 + (i + 0.5) * lh));
     ctx.restore();
   }
   // reakce z mobilů: emoji stoupá nad robotem a mizí
