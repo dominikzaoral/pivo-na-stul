@@ -40,40 +40,39 @@ const Napoveda = (() => {
 
   const HTML = `
   <div class="rulesBox">
-    <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">📖 Pravidla – Pivo na stůl!</h2><button id="rulesClose">Zavřít</button></div>
+    <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">📖 Pivo na stůl!</h2><button id="rulesClose">Zavřít</button></div>
 
-    <div class="tag" style="display:block;white-space:normal;line-height:1.5;padding:10px 14px;margin:10px 0;font-size:15px;border-radius:12px;color:var(--txt)">
-      <b>⚡ Rychlý start</b> (podrobnosti níž)
-      <ul style="margin-top:4px">
-        <li><b>Garáž:</b> na mobilu si vyber barvu a vzhled robota a ťukni na <b>Připraven</b> – barva se tím zamkne ostatním (🔒). Tablet u robotů ukazuje, kdo je připraven.</li>
-        <li><b>Cíl:</b> projeď zastávky 1 → 2 → … jako první. Stačí přes ně přejet.</li>
-        <li><b>Kolo:</b> 🛒 obchod → 🃏 každý na mobilu tajně složí 5 kroků z karet → 🤖 roboti jedou na tabletu.</li>
-        <li><b>Priorita:</b> v každém kroku jede dřív karta s vyšším číslem (vpravo nahoře na kartě).</li>
-        <li><b>Po každém kroku:</b> pásy povezou, točny otočí, pára z kotlů (po 2. a 4. kroku) a <b>každý robot sám vystřelí dopředu</b> (až 3 pole). Zásah = 1 🔧 poškození.</li>
-        <li><b>Pád</b> do sklepa nebo z plánu: +2 🔧 a 🎲 červená karta; příští kolo se robot vrátí k poslední zastávce.</li>
-        <li><b>Mobil:</b> náhled ukáže, kam pojedeš (bez ostatních robotů). Po kole napíše, co tě poškodilo a proč jsi skončil jinde.</li>
-      </ul>
-    </div>
+    <h2 class="part">🚀 Jak spustit</h2>
+    <ol>
+      <li><b>Tablet:</b> otevři <b>dominikzaoral.github.io/pivo-na-stul</b> a ťukni na <b>Tohle je herní plán (tablet)</b>. Tablet ukáže QR kód a kód hry. Polož ho doprostřed stolu, ať na něj všichni vidí.</li>
+      <li><b>Mobily (2–6 hráčů):</b> naskenujte QR kód, nebo otevřete stejnou stránku, zadejte kód hry a jméno a ťukněte na <b>Připojit robota</b>.</li>
+      <li><b>Garáž na mobilu:</b> vyber barvu, vzhled a hlášku robota a ťukni na <b>Připraven</b>. Barva se tím ostatním zamkne (🔒).</li>
+      <li><b>Tablet:</b> vyber velikost plánu, plán, počet zastávek (1–10) a zpestření. Pak <b>Start</b>.</li>
+    </ol>
 
-    <h3>Cíl</h3>
+    <h2 class="part">🎯 O co jde</h2>
     <ul>
-      <li><b>Závod:</b> projeď všechny zastávky popořadě (1 → 2 → …) jako první. Kolik jich je (1–10), vybereš na tabletu před startem – víc zastávek znamená víc křižování plánu a strkanic. Stačí přes zastávku přejet. Když dva roboti projedou cíl ve stejném kroku, vyhraje ten s vyšší prioritou karty. Průběžné pořadí (na tabletu i při ukončení hry): víc projetých zastávek, při shodě kratší cesta po plánu k další (kolem zdí a sklepů; spadlý robot se měří z místa návratu).</li>
-      <li><i>Režimy Směna (spolupráce) a ⏰ Zavíračka (hra na počet kol) zatím připravujeme – v lobby jsou zašedlé.</i></li>
+      <li>Každý řídí robota-číšníka v hospodě. <b>Cíl: projet zastávky popořadě 1 → 2 → … jako první.</b> Stačí přes zastávku přejet.</li>
+      <li>Robota neřídíš živě. Každé kolo na mobilu <b>tajně složíš program z 5 kroků</b> z karet. Pak všichni roboti jedou naráz krok po kroku na tabletu.</li>
+      <li>Plány se kříží: roboti se strkají, shazují se do sklepa, vezou je pásy a zasahuje je pára a pivní pistole.</li>
+      <li><b>Kolo:</b> 🛒 obchod → 🃏 programování → 🤖 jízda. Opakuje se, dokud někdo nedojede.</li>
     </ul>
+
+    <h2 class="part">📖 Pravidla</h2>
 
     <h3>Kolo</h3>
     <ol>
       <li><b>Obchod:</b> kdo nemá ani 1 ⚡, dostane spropitné +1 ⚡. Hráči kupují od nejchudšího (při shodě náhodně) vylepšení za energii ⚡ (nebo nic), každý má 30 s. Kdo si nemůže nic z nabídky koupit ani použít, je přeskočen (u jména „nic“); komu vyprší čas, má u jména „čas“. Nabídka je společná: co si někdo koupí, z nabídky zmizí i ostatním. Po posledním hráči začne za 2 s programování.</li>
-      <li><b>Programování:</b> z karet v ruce poskládej na mobilu 5 kroků. Karty nikomu neukazuj, jen o nich mluv. Jakmile má polovina hotovo, běží 45 s. Když čas vyprší, tvoje rozložené karty zůstanou a prázdné kroky se doplní náhodně. Kdo je odpojený, když se jede, má odstávku. Kdo vypadne během skládání, má na návrat aspoň 20 s (odpočet se případně prodlouží); když už mají všichni ostatní hotovo, čeká se na něj nejvýš 20 s. Po návratu má na program aspoň 20 s a najde své rozložené karty. Když se nevrátí, má odstávku.</li>
-      <li><b>Jízda:</b> po krocích 1–5. V každém kroku jede dřív karta s vyšším číslem (priorita). Pak se pohnou pásy, točny, vyrazí pára (jen po 2. a 4. kroku) a vystřelí pistole robotů. Pás veze i robota v odstávce. Kolo vždy dojede do konce, vítěz se vyhlásí až potom.</li>
+      <li><b>Programování:</b> z karet v ruce poskládej na mobilu 5 kroků. Karty nikomu neukazuj, jen o nich mluv. Jakmile má polovina hotovo, běží 45 s. Když čas vyprší, tvoje rozložené karty zůstanou a prázdné kroky se doplní náhodně.</li>
+      <li><b>Jízda:</b> po krocích 1–5. V každém kroku jede dřív karta s vyšším číslem (priorita, vpravo nahoře na kartě). Po každém kroku se pohnou pásy, točny, vyrazí pára (jen po 2. a 4. kroku) a každý robot sám vystřelí dopředu. Pás veze i robota v odstávce. Kolo vždy dojede do konce, vítěz se vyhlásí až potom.</li>
     </ol>
 
-    <h3>Během hry</h3>
+    <h3>Vítězství a pořadí</h3>
     <ul>
-      <li><b>Pozdní příchod:</b> kdo se připojí během závodu, počká v garáži a hraje od dalšího závodu.</li>
-      <li><b>⏸ Pauza:</b> tlačítko vpravo dole na tabletu zastaví hru (odpočty, jízdu i odhalení), mobily se zakryjí. ▶ Pokračovat hru pustí dál s tím časem, který zbýval.</li>
-      <li><b>⏹ Ukončit hru:</b> ťukni dvakrát (podruhé do 4 s). Hra skončí s průběžným pořadím a trofejemi; rozehrané kolo (i to, které právě jede) se nepočítá. Během těch 4 s po prvním ťuknutí se další kolo nerozjede; když podruhé neťukneš, hra jede dál.</li>
-      <li><b>Výpadek:</b> mobil se po ztrátě spojení sám připojí znovu (do 2 minut). Tablet si každé 2 s ověřuje, že mobil žije – kdo 10 s neodpoví (zhasnutý telefon), je odpojený a nikoho nezdržuje. Robota převezme jen tentýž telefon; z jiného telefonu až po minutě odpojení. Když se obnoví stránka tabletu během programování, po Pokračovat zůstanou karty v ruce, rozložené kroky i odeslané programy; odpočet běží znovu. Během jízdy se kolo po Pokračovat přehraje se stejnými programy. Start závodu pak rozehranou hru zahodí až po druhém ťuknutí – pro pokračování je tlačítko Pokračovat.</li>
+      <li><b>Závod:</b> vyhraje, kdo první projede všechny zastávky popořadě. Víc zastávek znamená víc křižování plánu a strkanic.</li>
+      <li>Když dva roboti projedou cíl ve stejném kroku, vyhraje ten s vyšší prioritou karty.</li>
+      <li><b>Průběžné pořadí</b> (na tabletu i při ukončení hry): víc projetých zastávek, při shodě kratší cesta po plánu k další (kolem zdí a sklepů; spadlý robot se měří z místa návratu).</li>
+      <li><i>Režimy Směna (spolupráce) a ⏰ Zavíračka (hra na počet kol) zatím připravujeme – v lobby jsou zašedlé.</i></li>
     </ul>
 
     <h3>Karty</h3>
@@ -83,17 +82,18 @@ const Napoveda = (() => {
       <li><b>Náhled cesty</b> na mobilu počítá s pásy, točnami, zdmi, loužemi a tvými vylepšeními. Ostatní roboti a sudy se při jízdě pohnou po svém, párou ani pistolemi náhled nepočítá. Značky: <b>!</b> žlutě = na cestě (i uprostřed Vpřed 2/3) ti teď stojí robot nebo sud, ✋ = krok do zdi (robot zůstane stát), 🎯 = robot, kterého cestou můžeš zasáhnout, ✕ = pád.</li>
     </ul>
 
+    <h3>Prvky plánu</h3>
+    <div class="ruleGrid" id="ruleGrid"></div>
+
     <h3>Poškození</h3>
     <ul>
       <li>Do ruky dostaneš 9 karet minus poškození, ale vždy aspoň tolik, kolik máš volných kroků.</li>
+      <li><b>Pád</b> do sklepa nebo z plánu: +2 🔧 a 🎲 červená karta. Příští kolo se robot vrátí na poslední projetou zastávku.</li>
       <li>Od 5 poškození se zamykají kroky od posledního: karta v nich zůstává z minulého kola. Po pádu nebo rozpadu je další kolo bez zamčených kroků (restart). Od 7 poškození mobil radí odstávku.</li>
       <li><b>🎲 Červená karta – náhodný pohyb:</b> dostaneš ji za každý pád nebo rozpad (nejvíc 3). Je v ruce místo jedné normální karty, dokud ji nezahraješ. V kroku jede vždy jako poslední (priorita 0, ani Rychlé relé a Přednost ji neposunou) a udělá náhodně Vpřed 1, Vpřed 2, Couvni, Vlevo, Vpravo nebo Otočku. Karta položená do programu po kole zmizí (i když na ni kvůli pádu nedojde). Když se krok s ní zamkne, zůstane v něm pohyb, který padl. Má-li v kroku červenou kartu víc robotů, jejich pořadí se losuje. Odstávka zahodí všechny.</li>
       <li>10 poškození = rozpad (zásahy párou a pistolí, nebo pád, který by poškození dotáhl na 10). Robot začne znovu s poškozením 2. Sabotáž robota s 9 poškozeními vybrat nejde.</li>
       <li><b>Odstávka:</b> robot celé kolo stojí vypnutý (na tabletu šedý s 💤): nestřílí a pára ani pistole mu neublíží (strčit ho jde, i do sklepa – pak spadne jako každý jiný). Na konci kola se úplně opraví a zahodí červené karty. Energii nedává a pro tajný úkol „bez poškození“ se nepočítá.</li>
     </ul>
-
-    <h3>Prvky plánu</h3>
-    <div class="ruleGrid" id="ruleGrid"></div>
 
     <h3>Energie a vylepšení</h3>
     <ul>
@@ -102,9 +102,10 @@ const Napoveda = (() => {
       <li><b>Okamžitá vylepšení:</b> platí hned po nákupu nebo jen v tomto kole.</li>
       <li><b>Na mobilu:</b> hlavička ukazuje → další zastávku, 🔧 poškození a číslo kola (ťukni na ni a vysvětlí se). Tlačítko ⚡ · 🧰 ukáže energii, vylepšení, tajný úkol a pravidla. Karty změněné vylepšením svítí žlutě a náhled cesty s nimi počítá.</li>
       <li><b>Úkrok</b> a podobné volby se počítají od směru robota („vlevo od robota“); obchod u nich ukáže i šipku na plánu.</li>
+      <li><b>Sabotáž, Přepětí, Výměna místa:</b> zasažený hráč se to hned dozví na mobilu (kdo a co). Výprodej zlevní vylepšení nejvýš na 1 ⚡.</li>
     </ul>
     <div class="ruleEvents">${Object.entries(UPGRADES).filter(([, u]) => u.only !== 'coop').map(([id, u]) => `<div><b>${u.icon} ${esc(u.name)}</b> <span class="tag">${u.perm ? 'trvalé' : 'okamžité'}</span> <span class="tag">${u.cost} ⚡</span><div class="tx">${esc(u.text)}</div></div>`).join('')}</div>
-    <ul><li><b>Sabotáž, Přepětí, Výměna místa:</b> zasažený hráč se to hned dozví na mobilu (kdo a co). Výprodej zlevní vylepšení nejvýš na 1 ⚡.</li></ul>
+
     <h3>Zpestření (zapíná se v lobby)</h3>
     <ul>
       <li><b>🎲 Události kola:</b> před obchodem padne karta, která platí jedno kolo. Na tabletu je v panelu vpravo (na začátku kola zabliká), na mobilu nahoře.</li>
@@ -116,6 +117,16 @@ const Napoveda = (() => {
       <li><b>😂 Reakce z mobilu:</b> během jízdy a odhalení vyber robota a ťukni na emoji (🍺 😂 💀 😱 👏). Vyletí nad ním na tabletu, nejvýš jedno za ~1 s.</li>
     </ul>
     <div class="ruleEvents">${Object.values(EVENTS).filter((e) => e.only !== 'coop').map((e) => `<div><b>${e.icon} ${esc(e.name)}</b><div class="tx">${esc(e.text)}</div></div>`).join('')}</div>
+
+    <h3>Během hry</h3>
+    <ul>
+      <li><b>Pozdní příchod:</b> kdo se připojí během závodu, počká v garáži a hraje od dalšího závodu.</li>
+      <li><b>⏸ Pauza:</b> tlačítko vpravo dole na tabletu zastaví hru (odpočty, jízdu i odhalení), mobily se zakryjí. ▶ Pokračovat hru pustí dál s tím časem, který zbýval.</li>
+      <li><b>⏹ Ukončit hru:</b> ťukni dvakrát (podruhé do 4 s). Hra skončí s průběžným pořadím a trofejemi; rozehrané kolo (i to, které právě jede) se nepočítá. Během těch 4 s po prvním ťuknutí se další kolo nerozjede; když podruhé neťukneš, hra jede dál.</li>
+      <li><b>Výpadek mobilu:</b> mobil se po ztrátě spojení sám připojí znovu (do 2 minut). Tablet si každé 2 s ověřuje, že mobil žije – kdo 10 s neodpoví (zhasnutý telefon), je odpojený a nikoho nezdržuje. Robota převezme jen tentýž telefon; z jiného telefonu až po minutě odpojení.</li>
+      <li><b>Výpadek během programování:</b> kdo vypadne, má na návrat aspoň 20 s (odpočet se případně prodlouží); když už mají všichni ostatní hotovo, čeká se na něj nejvýš 20 s. Po návratu má na program aspoň 20 s a najde své rozložené karty. Kdo se nevrátí nebo je odpojený, když se jede, má odstávku.</li>
+      <li><b>Obnovení tabletu:</b> během programování zůstanou po Pokračovat karty v ruce, rozložené kroky i odeslané programy; odpočet běží znovu. Během jízdy se kolo po Pokračovat přehraje se stejnými programy. Start závodu pak rozehranou hru zahodí až po druhém ťuknutí – pro pokračování je tlačítko Pokračovat.</li>
+    </ul>
     <button id="rulesClose2" class="pri" style="width:100%;margin-top:16px">Zavřít</button>
   </div>`;
 

@@ -98,6 +98,7 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 #rules.hidden{display:none}
 .rulesBox{max-width:860px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 20px;line-height:1.45}
 .rulesBox h3{color:var(--acc);margin:18px 0 6px;font:400 19px var(--slab)}
+.rulesBox h2.part{margin:24px 0 8px;padding-top:14px;border-top:1px solid var(--line);font:400 24px var(--slab)}
 .rulesBox ul,.rulesBox ol{margin:0;padding-left:22px}
 .ruleCards{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;max-width:640px}
 .ruleCards .card{cursor:default}
@@ -263,7 +264,7 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 <script>
   // verze hry: při každém vydání zvýšit – soubory se pak nevezmou ze staré mezipaměti
   // a mobil s jinou verzí, než má tablet, se sám obnoví
-  window.VER = '20261220a';
+  window.VER = '20261220b';
   ['maps', 'rules', 'common', 'napoveda', 'komentator', 'host', 'client'].forEach((n) => document.write(`<script src="${n}.js?v=${window.VER}"><\/script>`));
 </script>
 </body>
