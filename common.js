@@ -53,15 +53,16 @@ function drawBoard(ctx, map, ox, oy, cs) {
       ctx.fillStyle = '#e0b866'; ctx.beginPath();
       const ex = Math.cos(a) * cs * 0.3, ey = Math.sin(a) * cs * 0.3;
       ctx.moveTo(ex + cs * 0.12, ey); ctx.lineTo(ex - cs * 0.12, ey); ctx.lineTo(ex, ey + s * cs * 0.15); ctx.fill();
-    } else if (t >= '1' && t <= '9') {
+    } else if (stopNo(t)) {
       // kulatý dřevěný stůl se stínem a číslem
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(0, cs * 0.05, cs * 0.44, 0, 7); ctx.fill();
       const g = ctx.createRadialGradient(-cs * 0.1, -cs * 0.12, cs * 0.05, 0, 0, cs * 0.43);
       g.addColorStop(0, '#d29d63'); g.addColorStop(0.85, '#a87545'); g.addColorStop(1, '#6e431f');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, cs * 0.42, 0, 7); ctx.fill();
       ctx.strokeStyle = '#5a3418'; ctx.lineWidth = cs * 0.04; ctx.stroke();
-      ctx.font = `${cs * 0.46}px 'Alfa Slab One', Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#5a3418'; ctx.fillText(t, 0, cs * 0.07); ctx.fillStyle = '#fff3d6'; ctx.fillText(t, 0, cs * 0.03);
+      const num = String(stopNo(t));
+      ctx.font = `${cs * (num.length > 1 ? 0.36 : 0.46)}px 'Alfa Slab One', Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#5a3418'; ctx.fillText(num, 0, cs * 0.07); ctx.fillStyle = '#fff3d6'; ctx.fillText(num, 0, cs * 0.03);
     }
     ctx.restore();
   }

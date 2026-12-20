@@ -34,6 +34,9 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 #hostLobby{padding:12px 24px}
 #hostLobby>.col{gap:8px}
 #hostLobby .maps button{padding:8px 10px}
+#levels{flex-wrap:wrap;gap:8px}
+#levels button[data-n]{flex:1 1 0;min-width:0;padding:10px 0}
+#levels #btnLimit{flex:1 1 100%}
 #hostLobby .mapgrid canvas{aspect-ratio:2/1;object-fit:contain}
 .startRow{position:sticky;bottom:-18px;background:#2b1b11ee;padding:8px 0;z-index:2}
 #qr{background:#fff;padding:10px;border-radius:12px;display:inline-block;line-height:0}
@@ -260,7 +263,7 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 <script>
   // verze hry: při každém vydání zvýšit – soubory se pak nevezmou ze staré mezipaměti
   // a mobil s jinou verzí, než má tablet, se sám obnoví
-  window.VER = '20261219f';
+  window.VER = '20261220a';
   ['maps', 'rules', 'common', 'napoveda', 'komentator', 'host', 'client'].forEach((n) => document.write(`<script src="${n}.js?v=${window.VER}"><\/script>`));
 </script>
 </body>

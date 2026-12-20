@@ -57,7 +57,7 @@ const Napoveda = (() => {
 
     <h3>Cíl</h3>
     <ul>
-      <li><b>Závod:</b> projeď všechny zastávky popořadě (1 → 2 → …) jako první. Stačí přes zastávku přejet. Když dva roboti projedou cíl ve stejném kroku, vyhraje ten s vyšší prioritou karty. Průběžné pořadí (na tabletu i při ukončení hry): víc projetých zastávek, při shodě kratší cesta po plánu k další (kolem zdí a sklepů; spadlý robot se měří z místa návratu).</li>
+      <li><b>Závod:</b> projeď všechny zastávky popořadě (1 → 2 → …) jako první. Kolik jich je (1–10), vybereš na tabletu před startem – víc zastávek znamená víc křižování plánu a strkanic. Stačí přes zastávku přejet. Když dva roboti projedou cíl ve stejném kroku, vyhraje ten s vyšší prioritou karty. Průběžné pořadí (na tabletu i při ukončení hry): víc projetých zastávek, při shodě kratší cesta po plánu k další (kolem zdí a sklepů; spadlý robot se měří z místa návratu).</li>
       <li><i>Režimy Směna (spolupráce) a ⏰ Zavíračka (hra na počet kol) zatím připravujeme – v lobby jsou zašedlé.</i></li>
     </ul>
 

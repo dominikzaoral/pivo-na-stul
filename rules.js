@@ -32,11 +32,15 @@ function makeDeck() {
 }
 const DECK = makeDeck();
 
-// stops: kolik zastávek se v závodě jede (vyšší čísla se z plánu odstraní); bez stops všechny
+// číslo zastávky podle znaku plánu: 1–9, 0 = 10; jinak 0
+const stopNo = (c) => (c === '0' ? 10 : c >= '1' && c <= '9' ? +c : 0);
+const MAX_STOPS = 10;
+// stops: kolik zastávek se v závodě jede (vyšší čísla se z plánu odstraní); bez stops prvních 5 (Směna)
 function loadMap(id, stops) {
   const m = MAPS[id], tiles = m.rows.map((r) => r.split('')), cps = {}, starts = [], kegs = [], sockets = [];
   tiles.forEach((row, y) => row.forEach((c, x) => {
-    if (c >= '1' && c <= '9') { if (stops && +c > stops) row[x] = '.'; else cps[+c] = [x, y]; }
+    const n = stopNo(c);
+    if (n) { if (n > (stops || 5)) row[x] = '.'; else cps[n] = [x, y]; }
     if (c === 's') { starts.push([x, y]); row[x] = '.'; }
     if (c === 'k') { kegs.push({ id: 'k' + kegs.length, x, y }); row[x] = '.'; }
     if (c === 'e') { sockets.push({ x, y, charged: true, wait: 0 }); row[x] = '.'; }
@@ -107,7 +111,7 @@ const Rules = (() => {
   }
   // zastávka se počítá i při průjezdu (jen v závodě, jen další v pořadí)
   function stopAt(st, r) {
-    if (st.mode === 'coop' || !r.next || tile(st, r.x, r.y) !== String(r.next)) return;
+    if (st.mode === 'coop' || !r.next || stopNo(tile(st, r.x, r.y)) !== r.next) return;
     r.rx = r.x; r.ry = r.y; r.next++;
     if (r.id === 'rp') return;   // náhled cesty na mobilu
     gain(st, r, 1); note(st, r, 'stop');
@@ -259,9 +263,9 @@ const Rules = (() => {
     for (const r of alive(st)) {
       const t = tile(st, r.x, r.y);
       if (!r.loaded && st.map.starts.some(([x, y]) => x === r.x && y === r.y)) { r.loaded = true; r.rx = r.x; r.ry = r.y; msgs.push(`${r.name}: sud naložen`); }
-      else if (r.loaded && /[1-9]/.test(t)) {
-        const o = st.orders.find((q) => q.table === +t);
-        if (o) { st.orders = st.orders.filter((q) => q !== o); r.loaded = false; r.rx = r.x; r.ry = r.y; st.delivered++; gain(st, r, 1); note(st, r, 'deliver'); say(st, 3, `${r.name} doručuje sud na stůl ${t}. Hosté jásají!`); msgs.push(`${r.name}: stůl ${t} obsloužen 🍺 (+1 ⚡)`); }
+      else if (r.loaded && stopNo(t)) {
+        const o = st.orders.find((q) => q.table === stopNo(t));
+        if (o) { st.orders = st.orders.filter((q) => q !== o); r.loaded = false; r.rx = r.x; r.ry = r.y; st.delivered++; gain(st, r, 1); note(st, r, 'deliver'); say(st, 3, `${r.name} doručuje sud na stůl ${stopNo(t)}. Hosté jásají!`); msgs.push(`${r.name}: stůl ${stopNo(t)} obsloužen 🍺 (+1 ⚡)`); }
       }
     }
     if (msgs.length) { st.log.push(...msgs); snap(st, msgs.join(' · ')); }
@@ -343,7 +347,7 @@ const Rules = (() => {
         const [x, y] = freeCell(st, r.rx, r.ry); r.x = x; r.y = y; r.dead = false;
         r.dir = faceTo(st, r);   // po návratu míří k další zastávce (Směna: do středu plánu)
         if (r.wreck) { r.dmg = 2; r.wreck = false; }
-      } else if (/[1-9]/.test(tile(st, r.x, r.y))) r.dmg = Math.max(0, r.dmg - 1); // zastávka opravuje
+      } else if (stopNo(tile(st, r.x, r.y))) r.dmg = Math.max(0, r.dmg - 1); // zastávka opravuje
       r.prev = r.prog; r.prog = [];
     }
   }

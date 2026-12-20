@@ -67,7 +67,7 @@ const Host = (() => {
     $('levelsLbl').textContent = coop ? 'Obtížnost' : 'Obtížnost – počet zastávek';
     $('levels').innerHTML = coop
       ? Object.entries(Shift.LEVELS).map(([id, l]) => `<button data-l="${id}" class="grow ${id === level ? 'sel' : ''}">${l.name}</button>`).join('')
-      : [1, 2, 3, 4, 5].map((n) => `<button data-n="${n}" class="grow ${n === stops ? 'sel' : ''}">${n}</button>`).join('')
+      : Array.from({ length: MAX_STOPS }, (_, i) => i + 1).map((n) => `<button data-n="${n}" class="grow ${n === stops ? 'sel' : ''}">${n}</button>`).join('')
         + `<button id="btnLimit" class="${limit ? 'sel' : ''}" ${SOON.limit ? 'disabled title="Připravujeme"' : 'title="Zavíračka: po tolika kolech vyhraje, kdo je nejdál"'}>⏰ Zavíračka${SOON.limit ? ' <small>– připravujeme</small>' : `: ${limit ? limit + ' kol' : 'ne'}`}</button>`;
     $('levels').querySelectorAll('button[data-n],button[data-l]').forEach((b) => (b.onclick = () => { if (coop) level = b.dataset.l; else stops = +b.dataset.n; markMap(); }));
     if ($('btnLimit') && !SOON.limit) $('btnLimit').onclick = () => { const L = [0, 6, 8, 10, 15, 20]; limit = L[(L.indexOf(limit) + 1) % L.length]; markMap(); };
