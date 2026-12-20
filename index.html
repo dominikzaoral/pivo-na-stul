@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#2b1b11">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pivo na stůl">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
 <title>Pivo na stůl!</title>
 <style>
@@ -198,6 +205,7 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
     <button class="pri" id="btnJoin">Připojit robota (mobil)</button>
     <div class="msg" id="homeMsg"></div>
     <button id="btnHomeRules" onclick="Napoveda.open()">📖 Pravidla</button>
+    <div class="row"><button class="fsBtn grow">⛶ Celá obrazovka</button><button class="instBtn grow hidden">📲 Nainstalovat</button></div>
   </div>
 </div>
 
@@ -221,7 +229,7 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
     <div class="row maps" id="levels"></div>
     <div class="lbl">Zpestření</div>
     <div class="row maps wrap" id="extras"></div>
-    <div class="row startRow"><button id="btnRules">📖 Pravidla</button><button class="pri grow" id="btnStart" disabled>Start</button></div>
+    <div class="row startRow"><button id="btnRules">📖 Pravidla</button><button class="fsBtn" data-short="1" title="Celá obrazovka">⛶</button><button class="pri grow" id="btnStart" disabled>Start</button></div>
     <div class="msg" id="hostMsg"></div>
   </div>
 </div>
@@ -240,7 +248,7 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
     <div id="players" style="display:flex;flex-direction:column;gap:6px"></div>
     <div id="log"></div>
     <button class="pri hidden" id="btnGo">▶ Pokračovat bez nich</button>
-    <div class="row" style="margin-top:auto;gap:6px"><button id="btnPause" class="grow" style="font-size:14px;padding:8px 4px;white-space:nowrap">⏸ Pauza</button><button id="btnEnd" class="grow" style="font-size:13px;padding:6px 4px;white-space:nowrap">⏹ Ukončit hru</button></div>
+    <div class="row" style="margin-top:auto;gap:6px"><button id="btnPause" class="grow" style="font-size:14px;padding:8px 4px;white-space:nowrap">⏸ Pauza</button><button id="btnEnd" class="grow" style="font-size:13px;padding:6px 4px;white-space:nowrap">⏹ Ukončit hru</button><button class="fsBtn" data-short="1" title="Celá obrazovka" style="font-size:14px;padding:6px 8px">⛶</button></div>
   </div>
   <div id="overlay" class="screen center hidden">
     <h1 id="ovTitle">VÍTĚZ</h1>
@@ -264,8 +272,8 @@ h1{font:400 42px/1.1 var(--slab);letter-spacing:.03em;margin:0 0 4px;color:#f4d5
 <script>
   // verze hry: při každém vydání zvýšit – soubory se pak nevezmou ze staré mezipaměti
   // a mobil s jinou verzí, než má tablet, se sám obnoví
-  window.VER = '20261220b';
-  ['maps', 'rules', 'common', 'napoveda', 'komentator', 'host', 'client'].forEach((n) => document.write(`<script src="${n}.js?v=${window.VER}"><\/script>`));
+  window.VER = '20261220c';
+  ['app', 'maps', 'rules', 'common', 'napoveda', 'komentator', 'host', 'client'].forEach((n) => document.write(`<script src="${n}.js?v=${window.VER}"><\/script>`));
 </script>
 </body>
 </html>

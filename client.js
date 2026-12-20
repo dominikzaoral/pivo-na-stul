@@ -79,7 +79,7 @@ const Client = (() => {
       ${m.secret ? `<h3>Tajný úkol</h3>${secretHtml(m.secret)}` : ''}
       <h3>Jak získat energii</h3>
       <div class="hint" style="text-align:left">⚡ Průjezd nabitou zásuvkou +${m.ups.includes('baterie') ? 2 : 1} · konec kola na zásuvce +1 a oprava 1 · ${m.mode === 'coop' ? 'doručený sud' : 'zastávka'} +1 (odstávka energii nedává)${m.ups.includes('dynamo') ? ' · kolo bez poškození +1' : ''}</div>
-      <div class="row"><button id="upsRules" class="grow">📖 Pravidla</button><button id="upsClose" class="grow">Zavřít</button></div>`;
+      <div class="row"><button id="upsRules" class="grow">📖 Pravidla</button>${AppShell.html(true)}<button id="upsClose" class="grow">Zavřít</button></div>`;
     $('upsSheet').classList.remove('hidden');
     $('upsClose').onclick = () => $('upsSheet').classList.add('hidden');
     $('upsRules').onclick = () => { $('upsSheet').classList.add('hidden'); Napoveda.open(); };
@@ -177,7 +177,7 @@ const Client = (() => {
       ${row('hat', 'Na hlavě', LOOK.hats)}${row('face', 'Obličej', LOOK.faces)}${row('quip', 'Hláška', [...LOOK.quips, '✏️ Vlastní hláška'])}
       ${own ? `<div class="ownQuip"><input id="gOwn" maxlength="${OWN_MAX}" placeholder="Napiš svou hlášku" value="${esc(look.own || '')}" ${rd}><small id="gOwnN">${[...(look.own || '')].length}/${OWN_MAX}</small></div>` : ''}
       <div class="hint">Hlášku ukáže tablet, když tvůj robot dojede na zastávku, doručí sud nebo spadne. 🔒 = barvu už si zamkl jiný robot.</div>
-      <button id="gRules">📖 Pravidla</button>${ready}</div>`;
+      <button id="gRules">📖 Pravidla</button><div class="row">${AppShell.html()}</div>${ready}</div>`;
     $('gRules').onclick = Napoveda.open;
     if ($('gReady')) $('gReady').onclick = () => { gar.ready = !gar.ready; send({ t: 'ready', on: gar.ready }); garage(text); };   // tablet případně opraví
     $('cBody').querySelectorAll('.colors button').forEach((b) => (b.onclick = () => {

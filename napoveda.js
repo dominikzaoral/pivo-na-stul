@@ -48,6 +48,7 @@ const Napoveda = (() => {
       <li><b>Mobily (2–6 hráčů):</b> naskenujte QR kód, nebo otevřete stejnou stránku, zadejte kód hry a jméno a ťukněte na <b>Připojit robota</b>.</li>
       <li><b>Garáž na mobilu:</b> vyber barvu, vzhled a hlášku robota a ťukni na <b>Připraven</b>. Barva se tím ostatním zamkne (🔒).</li>
       <li><b>Tablet:</b> vyber velikost plánu, plán, počet zastávek (1–10) a zpestření. Pak <b>Start</b>.</li>
+      <li><b>Celá obrazovka:</b> tlačítko <b>⛶</b> skryje lištu prohlížeče (na tabletu i na mobilu). <b>📲 Nainstalovat</b> přidá hru na plochu jako aplikaci, která pak běží přes celou obrazovku. Na iPhonu a iPadu: Safari → Sdílet → Přidat na plochu.</li>
     </ol>
 
     <h2 class="part">🎯 O co jde</h2>
